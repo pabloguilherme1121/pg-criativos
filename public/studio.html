@@ -1,0 +1,14 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Estúdio • PG Criativos</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/studio.css">
+<header><a class="logo" href="/">PG<span>✳</span> Criativos</a><nav><a href="/">Vitrine</a><button id="refresh" hidden>Atualizar</button><button id="exit" hidden>Sair</button></nav></header>
+<main><section id="welcome"><small>ESTÚDIO / ÁREA RESTRITA</small><h2>Olá, Pablo.</h2><p>Use sua chave administrativa para gerenciar coleções privadas.</p>
+<form id="login"><label>Chave de acesso<input id="key" type="password" autocomplete="current-password" required></label><button class="btn">Entrar →</button></form></section>
+<p id="notice" role="status" aria-live="polite"></p><section id="workspace" hidden>
+<div id="manage" hidden><small>ESTÚDIO / ACERVO PRIVADO</small><h2>Produção</h2><div id="stats"></div>
+<div class="row"><label>Selecione o cliente<select id="clients"></select></label><button id="new">＋ Novo cliente</button><button id="central">Exportar para Central PG</button></div>
+<p id="storage"></p><section id="tools" class="panel" hidden><div class="row"><button id="toggle"></button><button id="copy">Copiar link</button><button id="removeClient" hidden>Excluir coleção vazia</button></div>
+<p id="scope"></p><label id="shareBox">Link exclusivo<input id="share" readonly></label>
+<form id="upload"><label>Arquivo • até 100 MB<input type="file" id="asset" required accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/wav,application/pdf"></label><label>Título visível ao cliente<input id="title" maxlength="100" required></label><button class="btn">Enviar para revisão</button></form></section>
+<label>Mostrar<select id="filter"><option value="">Todas as peças</option><option value="pendentes">Em revisão</option><option value="aprovados">Aprovadas</option><option value="ajustes">Ajustes</option><option value="enviando">Envios incompletos</option></select></label></div>
+<small id="caption"></small><h2 id="collection"></h2><div id="items"></div></section></main>
+<dialog id="viewer"><button id="dismiss">Fechar</button><div id="media"></div><a class="btn" id="download">Baixar arquivo ↓</a></dialog>
+<script src="/blob.js"></script><script src="/studio.js"></script></html>

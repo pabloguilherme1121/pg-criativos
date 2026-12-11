@@ -1,15 +1,16 @@
-# PG Criativos
+# PG Criativos • Estúdio
 
-Portfólio de Pablo Guilherme com quatro estudos independentes para comércio local. Os nomes comerciais e os pedidos são fictícios. Sem integrações ou pagamentos.
+Vitrine em https://pg-criativos.vercel.app e painel em /studio.html. Fonte de produção na main de pabloguilherme1121/pg-criativos. A versão histórica no PG-portfolio é independente.
 
-## Publicar um criativo autorizado
+## Separação dos dados
 
-1. Revise consentimento, licenças, nomes e metadados antes de enviar qualquer arquivo. Este repositório é público, inclusive seu histórico.
-2. Adicione uma cópia otimizada em public/galeria diretamente pelo GitHub ou pelo Git local. Use nomes descritivos. Formatos adicionais aceitos JPG, PNG, WebP, GIF, MP4, WebM, MP3, WAV e PDF.
-3. Rode node catalogo.cjs ao testar localmente. O build da Vercel gera o índice de novos arquivos. Confira o deploy antes de divulgar. Os quatro SVGs dos aplicativos são gerados por node arte.cjs.
-4. Para visualizar localmente, sirva public em localhost. Teste com node qa.cjs em ambiente com Playwright e Chromium disponíveis.
+- public/galeria é público, inclusive no histórico Git. Use só obras autorizadas. node build.cjs atualiza o catálogo e empacota o SDK.
+- Meu acervo continua local em IndexedDB, sem migração automática. Não é backup.
+- O Estúdio exige credencial aleatória de 256 bits e mantém a chave apenas em memória durante a sessão. A API compara o hash com PG_ADMIN_SHA256 em produção. Troque a chave e faça novo deploy se houver suspeita de exposição. Nunca registre chaves, dados privados ou links de cliente no Git.
+- O armazenamento requer Vercel Blob privado exclusivo e BLOB_READ_WRITE_TOKEN no servidor. Upload direto com autorização restrita por caminho, tipo, tamanho e prazo. Limites da aplicação de 100 MB por arquivo e 500 MB agregados, incluindo reservas de envio. O catálogo usa ETag para evitar sobreposição de edições. Em conflito, recarregue antes de repetir. Envios incompletos podem ser concluídos ou cancelados. Não descarte originais.
+- Um link é uma credencial por coleção. Qualquer pessoa que o receba poderá abrir as peças aprovadas. O segredo fica no fragmento e é retirado do endereço ao entrar. Guarde o link fornecido pelo painel para reabrir. Revogar bloqueia novas consultas, sem apagar o que já foi baixado.
+- Os dados exportados para a Central são apenas contagens. Nenhum agente tem permissão de aprovar ou enviar peças.
 
-## Acervo pessoal
+## Testes
 
-A aba Meu acervo usa IndexedDB do perfil atual neste endereço. Não envia os arquivos para o servidor e não oferece sincronização, acesso protegido por conta ou garantia de retenção. Limite individual de 250 MB, sujeito à cota do navegador. Guarde os originais fora do navegador. Baixe o arquivo pelo botão Abrir peça. Para arquivos privados, nunca use a pasta pública do repositório.
-A vitrine fica na branch pg-criativos do PG-portfolio. Não mescle esta branch independente na main. O deploy desta edição é separado do GitHub Pages.
+Node 24+, npm ci, npm test, npm run build. Com Playwright e Chromium disponíveis, node qa.cjs testa a vitrine. smoke.cjs é um ensaio de integração explícito com PG_KEY em ambiente local e dados sintéticos temporários. Nunca executar o ensaio automaticamente em builds. A operação normal não exige variáveis sensíveis no GitHub.
