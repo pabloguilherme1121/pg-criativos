@@ -8,7 +8,7 @@ function clearMedia(){if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';$
 $('viewer').onclose=clearMedia;$('dismiss').onclick=()=>$('viewer').close()
 async function api(action,params={}){
  const r=await fetch('/api/studio',{method:'POST',headers:{Authorization:auth,'Content-Type':'application/json'},body:JSON.stringify({action,...params}),redirect:'error',cache:'no-store'})
- if(!r.ok){if(r.status===401){auth='';$('workspace').hidden=true;clearMedia();$('viewer').close();$('welcome').hidden=guest}throw Error((await r.json()).error)}
+ if(!r.ok){if(r.status===401){if(guest)auth='';$('workspace').hidden=true;clearMedia();$('viewer').close();$('welcome').hidden=guest}throw Error((await r.json()).error)}
  return action==='file'?r.blob():r.json()
 }
 let busy=false
@@ -21,12 +21,20 @@ function element(tag,text){const n=document.createElement(tag);n.textContent=tex
 function button(text,fn){let b=element('button',text);b.onclick=()=>run(fn);return b}
 async function refresh(){render(await api('list'))}
 $('refresh').onclick=()=>run(refresh)
-$('exit').onclick=()=>{auth='';location.replace('/studio.html')}
+$('exit').onclick=async()=>{try{if(!guest)await api('logout')}catch{}finally{auth='';location.replace('/studio.html')}}
 window.addEventListener('pagehide',()=>{auth='';clearMedia();$('workspace').hidden=true})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 for(let event of ['pointerdown','keydown'])document.addEventListener(event,()=>last=Date.now())
 setInterval(()=>{if(auth&&!guest&&Date.now()-last>900000&&!busy)$('exit').click()},30000)
-$('login').onsubmit=e=>{e.preventDefault();auth='Bearer '+$('key').value.trim();$('key').value='';run(refresh)}
+async function pair(){
+ const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')
+ const secret=hex(crypto.getRandomValues(new Uint8Array(32)))
+ auth='Session '+secret
+ $('key').value=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret)))
+}
+if(!guest)pair()
+$('pair').onclick=async()=>{try{await navigator.clipboard.writeText($('key').value);msg('Código copiado. Autorize no Nitro.')}catch{$('key').select();msg('Copie o código selecionado.')}}
+$('login').onsubmit=e=>{e.preventDefault();run(refresh)}
 function render(d,selected=$('clients').value){
  data=d;$('workspace').hidden=false;$('welcome').hidden=true;$('manage').hidden=guest;$('exit').hidden=$('refresh').hidden=false
  if(!guest){

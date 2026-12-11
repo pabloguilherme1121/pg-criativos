@@ -1,7 +1,7 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Estúdio • PG Criativos</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/studio.css">
 <header><a class="logo" href="/">PG<span>✳</span> Criativos</a><nav><a href="/">Vitrine</a><button id="refresh" hidden>Atualizar</button><button id="exit" hidden>Sair</button></nav></header>
-<main><section id="welcome"><small>ESTÚDIO / ÁREA RESTRITA</small><h2>Olá, Pablo.</h2><p>Use sua chave administrativa para gerenciar coleções privadas.</p>
-<form id="login"><label>Chave de acesso<input id="key" type="password" autocomplete="current-password" required></label><button class="btn">Entrar →</button></form></section>
+<main><section id="welcome"><small>ESTÚDIO / ÁREA RESTRITA</small><h2>Olá, Pablo.</h2><p>Autorize esta aba no Nitro. O código abaixo é exclusivo desta sessão.</p>
+<form id="login"><label>Código de pareamento<input id="key" readonly></label><button type="button" id="pair">Copiar código</button><ol><li>Abra <b>Autorizar-Estudio.cmd</b> na pasta de entregas do Nitro.</li><li>Cole o código desta tela e pressione Enter. A nova sessão substitui a anterior.</li><li>Volte a esta aba e clique em Entrar. Atualizar a página exige novo pareamento.</li></ol><button class="btn">Entrar →</button></form></section>
 <p id="notice" role="status" aria-live="polite"></p><section id="workspace" hidden>
 <div id="manage" hidden><small>ESTÚDIO / ACERVO PRIVADO</small><h2>Produção</h2><div id="stats"></div>
 <div class="row"><label>Selecione o cliente<select id="clients"></select></label><button id="new">＋ Novo cliente</button><button id="central">Exportar para Central PG</button></div>
