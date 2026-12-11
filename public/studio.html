@@ -5,10 +5,10 @@
 <p id="notice" role="status" aria-live="polite"></p><section id="workspace" hidden>
 <div id="manage" hidden><small>ESTÚDIO / ACERVO PRIVADO</small><h2>Produção</h2><div id="stats"></div>
 <div class="row"><label>Selecione o cliente<select id="clients"></select></label><button id="new">＋ Novo cliente</button><button id="central">Exportar para Central PG</button></div>
-<p id="storage"></p><section id="tools" class="panel" hidden><div class="row"><button id="toggle"></button><button id="copy">Copiar link</button><button id="removeClient" hidden>Excluir coleção vazia</button></div>
+<p id="storage"></p><section id="ops"></section><section id="tools" class="panel" hidden><div class="row"><label id="permit"><input type="checkbox" id="canAnswer"> Permitir respostas pelo link</label><button id="toggle"></button><button id="copy">Copiar link</button><button id="removeClient" hidden>Excluir coleção vazia</button></div>
 <p id="scope"></p><label id="shareBox">Link exclusivo<input id="share" readonly></label>
-<form id="upload"><label>Arquivo • até 100 MB<input type="file" id="asset" required accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/wav,application/pdf"></label><label>Título visível ao cliente<input id="title" maxlength="100" required></label><button class="btn">Enviar para revisão</button></form></section>
-<label>Mostrar<select id="filter"><option value="">Todas as peças</option><option value="pendentes">Em revisão</option><option value="aprovados">Aprovadas</option><option value="ajustes">Ajustes</option><option value="enviando">Envios incompletos</option></select></label></div>
+<form id="upload"><label>Destino<select id="parentVersion"></select></label><label>Arquivo • até 100 MB<input type="file" id="asset" required accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/wav,application/pdf"></label><label>Título visível ao cliente<input id="title" maxlength="100" required></label><button class="btn">Enviar para revisão</button></form></section>
+<label>Mostrar<select id="filter"><option value="">Todas as peças</option><option value="pendentes">Em revisão</option><option value="aprovados">Aprovadas</option><option value="ajustes">Ajustes</option><option value="arquivados">Histórico</option><option value="enviando">Envios incompletos</option></select></label></div>
 <small id="caption"></small><h2 id="collection"></h2><div id="items"></div></section></main>
 <dialog id="viewer"><button id="dismiss">Fechar</button><div id="media"></div><a class="btn" id="download">Baixar arquivo ↓</a></dialog>
-<script src="/blob.js"></script><script src="/studio.js"></script></html>
+<section id="paper"></section><script src="/operations.js"></script><script src="/blob.js"></script><script src="/studio.js"></script></html>

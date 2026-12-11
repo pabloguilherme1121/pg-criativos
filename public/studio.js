@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),msg=s=>$('notice').textContent=s
 const guest=location.hash.startsWith('#cliente=')
 let auth=guest?'Share '+location.hash.slice(9):'',data=null,objectURL='',last=Date.now()
 if(guest)history.replaceState(null,'',location.pathname+'#cliente')
-const labels={pendentes:'Em revisão',aprovados:'Aprovada',ajustes:'Ajustes',enviando:'Envio incompleto'}
+const labels={arquivados:'Histórico',pendentes:'Em revisão',aprovados:'Aprovada',ajustes:'Ajustes',enviando:'Envio incompleto'}
 function clearMedia(){if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';$('media').replaceChildren()}
 $('viewer').onclose=clearMedia;$('dismiss').onclick=()=>$('viewer').close()
 async function api(action,params={}){
@@ -48,22 +48,27 @@ function render(d,selected=$('clients').value){
 }
 function draw(){
  const c=guest?null:data.clients.find(c=>c.id===$('clients').value)
+ if(!guest&&$('tools').dataset.client!==(c?.id||'')){
+  $('tools').dataset.client=c?.id||'';$('upload').reset();$('canAnswer').checked=false
+ }
+ operations(c)
  $('tools').hidden=!c
  if(c){
  $('toggle').textContent=c.token?'Revogar link':'Criar link exclusivo'
- $('scope').textContent=c.token?'Qualquer pessoa com o link acessa as peças aprovadas deste cliente. Revogar impede novas consultas, mas não apaga downloads.':'A coleção está fechada. Só você tem acesso.'
+ $('scope').textContent=c.token?(c.feedback?'Link com resposta habilitada. ':'Link somente para consulta. ')+'Quem possuir o link acessa as peças liberadas. Revogar não apaga downloads.':'A coleção está fechada. Só você tem acesso.'
  $('copy').hidden=$('shareBox').hidden=!c.token
  $('share').value=c.token?location.origin+'/studio.html#cliente='+c.id+'.'+c.token:''
- $('removeClient').hidden=!!c.token||data.items.some(x=>x.client===c.id)
+ $('removeClient').hidden=!!c.token||c.deals.length>0||data.items.some(x=>x.client===c.id)
  }
  $('collection').textContent=guest?data.client:c?.name||'Crie sua primeira coleção'
- $('caption').textContent=guest?'PORTFÓLIO EXCLUSIVO / APROVADOS':'PEÇAS / COLEÇÃO'
+ $('caption').textContent=guest?'PORTFÓLIO EXCLUSIVO / ENTREGAS':'PEÇAS / COLEÇÃO'
  const items=data.items.filter(x=>guest||x.client===c?.id&&(!$('filter').value||x.status===$('filter').value))
  $('items').replaceChildren()
  if(!items.length)$('items').append(element('p',guest?'Nenhuma entrega disponível.':'Nenhuma peça nesta seleção.'))
  for(const x of items.slice().reverse()){
  const card=document.createElement('article')
  card.append(element('small',(labels[x.status]||'Entrega')+' • '+(x.size/1e6).toFixed(2)+' MB'),element('h3',x.name))
+ feedbackCard(card,x)
  if(!guest&&x.review)card.append(element('p',x.review))
  if(x.status!=='enviando')card.append(button('Abrir peça',async()=>{
   clearMedia();let blob=await api('file',{id:x.id});objectURL=URL.createObjectURL(blob)
@@ -85,7 +90,7 @@ function draw(){
  else card.append(button('Retirar do cliente',revise('pendentes')))
  card.append(button('Pedir ajustes',revise('ajustes')))
  }
- if(x.status!=='aprovados')card.append(button('Excluir',async()=>{if(confirm('Excluir definitivamente esta peça da nuvem? Confira sua cópia local.'))render(await api(x.status==='enviando'?'cancel':'remove',{id:x.id,confirm:x.id}))}))
+ if(x.status!=='aprovados'&&!x.decisions.length&&!data.items.some(y=>y.group===x.group&&y.version>x.version))card.append(button('Excluir',async()=>{if(confirm('Excluir definitivamente esta peça da nuvem? Confira sua cópia local.'))render(await api(x.status==='enviando'?'cancel':'remove',{id:x.id,confirm:x.id}))}))
  }
  $('items').append(card)
  }
@@ -93,14 +98,14 @@ function draw(){
 $('clients').onchange=$('filter').onchange=draw
 $('new').onclick=()=>run(async()=>{let name=prompt('Nome da coleção ou cliente');if(!name?.trim())return;let d=await api('client',{name});render(d,d.client)})
 $('removeClient').onclick=()=>run(async()=>{if(confirm('Excluir esta coleção vazia?'))render(await api('removeClient',{client:$('clients').value}))})
-$('toggle').onclick=()=>run(async()=>{const enabled=!$('share').value;if(!enabled&&!confirm('Invalidar o link atual?'))return;render(await api('link',{client:$('clients').value,enabled}))})
+$('toggle').onclick=()=>run(async()=>{const enabled=!$('share').value;if(!enabled&&!confirm('Invalidar o link atual?'))return;render(await api('link',{client:$('clients').value,enabled,feedback:$('canAnswer').checked}))})
 $('copy').onclick=()=>run(async()=>{try{await navigator.clipboard.writeText($('share').value);msg('Link copiado. Compartilhe somente com o cliente.')}catch{$('share').select();msg('Copie o link selecionado.')}})
 $('asset').onchange=()=>{$('title').value=$('asset').files[0]?.name.replace(/\.[^.]+$/,'').slice(0,100)||''}
 $('upload').onsubmit=e=>{e.preventDefault();run(async()=>{
  const f=$('asset').files[0],client=$('clients').value
  if(!f||f.size>100000000||!f.size)throw Error('Escolha um arquivo de até 100 MB.')
  if(!confirm('Enviar para o armazenamento privado da coleção '+$('clients').selectedOptions[0].text+'?'))return
- let d=await api('start',{client,name:$('title').value,type:f.type,size:f.size});render(d,client);msg('Enviando arquivo privado…')
+ let d=await api('start',{client,parent:$('parentVersion').value,name:$('title').value,type:f.type,size:f.size});render(d,client);msg('Enviando arquivo privado…')
  try{await window.sendPrivate(d.path,f,{access:'private',token:d.token,contentType:f.type,multipart:f.size>8000000})}
  catch{throw Error('Envio interrompido. Tente Concluir envio ou exclua a entrada incompleta.')}
  render(await api('finish',{id:d.id}),client);$('upload').reset();$('filter').value='';draw();msg('Arquivo recebido. Aguarda sua revisão.')

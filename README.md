@@ -14,3 +14,11 @@ Vitrine em https://pg-criativos.vercel.app e painel em /studio.html. Fonte de pr
 ## Testes
 
 Node 24+, npm ci, npm test, npm run build. Com Playwright e Chromium disponíveis, node qa.cjs testa a vitrine. smoke.cjs é um ensaio de integração explícito com PG_KEY em ambiente local e dados sintéticos temporários. Nunca executar o ensaio automaticamente em builds. A operação normal não exige variáveis sensíveis no GitHub.
+
+## Versão 3.0
+
+A área administrativa contém agenda de prospecção, perfil da coleção, propostas e registro manual de contratos, renovações, recebimentos, estornos e entregas. Os valores são armazenados em centavos. Cada nova proposta é independente. Os eventos são lançamentos internos, não efetuam transferências ou débitos. Uma renovação só pode ser registrada após o contrato mensal. A agenda inclui previsões ainda sem contrato. A impressão da proposta exclui as notas internas.
+
+Links anteriores seguem somente para consulta. Para colher uma resposta, revogue o link anterior, marque a permissão de resposta e crie outro. A resposta representa a ação de quem possui o link, não uma assinatura jurídica. Aprovar na área interna libera a versão para consulta. Apenas a versão mais recente liberada fica visível. A troca de versão arquiva a anterior e preserva seu histórico. As respostas são vinculadas à versão e à rodada de liberação. A revogação impede novas consultas.
+
+O aplicativo instalável conserva somente os arquivos da vitrine na lista explícita do service worker. O Estúdio requer internet. Testes adicionais com npm test e node qa-studio.cjs (Playwright, armazenamento simulado).
