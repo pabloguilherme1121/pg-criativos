@@ -11,7 +11,9 @@ function notice(text,error=false){
  clearTimeout(hideToast)
  if(text.startsWith('Registro salvo'))hideToast=setTimeout(()=>$('msg').textContent='',3400)
  $('msg').className=error?'error':'';$('msg').textContent=text}
+let alarm
 function logout(){
+ clearInterval(alarm);alarm=null
  generation++;key='';state=null;selected=null;clearTimeout(timer)
  $('gate').hidden=false;$('desk').hidden=true;$('login').reset()
  for(const id of ['who','company','tabs','area','daily','tools'])$(id).replaceChildren()
@@ -266,6 +268,12 @@ function tools(){
  add(panel,'p','Registros por aplicativo • somente os produtos do seu acesso')
  const opts=add(panel,'div');opts.className='actions8'
  const report=[['Aplicativo','Referência','Data','Situação','Profissional','Descrição'],...rows.map(r=>[products[r.app][0],r.ref,r.date,r.status,r.worker||'',r.description])]
+ button(opts,'Baixar PDF',async()=>{
+  const epoch=generation
+  try{const file=await PGReports.pdf(report,state.brand,fmt(now));if(epoch===generation)downloadReport('relatorio-'+now+'.pdf',file,'application/pdf')}
+  catch{notice('Falha ao gerar PDF. Use a impressão.',true)}
+ })
+ button(opts,'Excel • XLSX',()=>downloadReport('registros-'+now+'.xlsx',PGReports.xlsx(report),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))
  button(opts,'Excel • CSV',()=>{
   const cell=x=>'"'+String(x??'').replace(/^[\s]*[=+@-]/,v=>"'"+v).replaceAll('"','""')+'"'
   downloadReport('registros-'+now+'.csv','\uFEFF'+report.map(line=>line.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8')
@@ -287,6 +295,26 @@ function tools(){
    if(await Notification.requestPermission()!=='granted')return notice('Notificações desativadas.')
    await (await navigator.serviceWorker.ready).showNotification('PG • Agenda',{body:reminder,tag:'pg-dia'})
   }catch{notice('Notificação indisponível.',true)}
+ })
+ const toggle=button(opts,alarm?'Desativar avisos':'Avisos a cada 15 min',async()=>{
+  if(alarm){clearInterval(alarm);alarm=null;toggle.textContent='Avisos a cada 15 min';return}
+  const epoch=generation
+  if(!navigator.serviceWorker?.controller||!window.Notification||await Notification.requestPermission()!=='granted')return notice('Ative notificações e recarregue.',true)
+  if(epoch!==generation||alarm)return
+  toggle.textContent='Desativar avisos'
+  alarm=setInterval(async()=>{
+   if(epoch!==generation||!state||busy)return
+   try{
+    const response=await fetch('/api/studio',{method:'POST',cache:'no-store',redirect:'error',headers:{Authorization:'Operator '+key,'Content-Type':'application/json'},body:JSON.stringify({action:'workspace'})})
+    if(epoch!==generation)return
+    if([401,403].includes(response.status))return logout()
+    if(!response.ok)return
+    const data=await response.json(),count=data.rows.filter(r=>pending(r)&&r.date<=today()).length
+    const reg=await navigator.serviceWorker.ready
+    if(count&&epoch===generation&&alarm)await reg.showNotification('PG • Agenda',{body:count+' pendências até hoje. Atualize o portal.',tag:'pg-dia'})
+   }catch{}
+  },900000)
+  notice('Avisos enquanto o portal estiver aberto e a sessão ativa.')
  })
  const wa=add(opts,'a','Revisar no WhatsApp ↗')
  wa.href='https://wa.me/?text='+encodeURIComponent('Olá! Podemos confirmar os próximos passos do atendimento?')

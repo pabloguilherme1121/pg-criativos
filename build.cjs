@@ -12,3 +12,4 @@ require('esbuild').buildSync({stdin:{contents:"import {put} from '@vercel/blob/c
   console.log('SQLite • round-trip OK')
  }finally{source.close();restored.close()}
 }
+require('esbuild').buildSync({entryPoints:['lib/reports.mjs'],platform:'browser',format:'iife',globalName:'PGReports',bundle:true,minify:true,outfile:'public/reports.js'})

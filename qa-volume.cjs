@@ -20,7 +20,7 @@ blob.put=async(k,s)=>{file=s}
   times.push(performance.now()-start)
   if([1,100,250,500,750,1000,1250,1500,2000,2500,3000].includes(i)){
    const x=JSON.parse(file)
-   console.log(i,'registros • SQLite',Buffer.from(x.current.data,'base64').length,'bytes • objeto',Buffer.byteLength(file),'bytes • p95 local ms',times.slice(-100).sort((a,b)=>a-b)[Math.floor(.95*Math.min(100,times.length))].toFixed(1))
+   console.log(i,'registros • SQLite',x.current.size,'bytes • objeto',Buffer.byteLength(file),'bytes • p95 local ms',times.slice(-100).sort((a,b)=>a-b)[Math.floor(.95*Math.min(100,times.length))].toFixed(1))
   }
  }
 })()

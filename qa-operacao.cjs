@@ -82,6 +82,15 @@ assert.equal(await q.locator('.chart progress').count(),18)
 await q.click('#tools details details:last-of-type summary')
 await q.waitForSelector('#tools li')
 assert(await q.locator('#tools li').count()>=18)
+for(const [text,ext] of [['Baixar PDF','pdf'],['Excel • XLSX','xlsx']]){
+ const download=q.waitForEvent('download')
+ await q.getByText(text,{exact:true}).click()
+ const file=fs.readFileSync(await (await download).path())
+ assert(file.length>400)
+ if(ext==='pdf')assert((await require('pdf-lib').PDFDocument.load(file)).getPageCount()>0)
+ else assert.equal(require('fflate').strFromU8(require('fflate').unzipSync(file)['xl/worksheets/sheet1.xml']).match(/<row /g).length,19)
+ if(process.env.PG_SHOTS)fs.writeFileSync(process.env.PG_SHOTS+'/exemplo.'+ext,file)
+}
 for(const text of ['Central PG • JSON','Excel • CSV']){
  const got=q.waitForEvent('download')
  await q.getByText(text,{exact:true}).click()
@@ -113,6 +122,15 @@ await p.getByText('Baixar cópia criptografada').click()
 const backup=await (await download).path()
 await p.getByText('Recuperar versão anterior').click()
 await p.getByText('Recuperação concluída.',{exact:false}).waitFor()
+const postgres=require('./lib/postgres.cjs'),pg=await require('@electric-sql/pglite').PGlite.create()
+try{
+ await pg.exec(postgres.schema)
+ const co=db.clients[0]
+ assert.equal(await postgres.migrate(pg,co,{revision:version,snapshot:JSON.parse(fs.readFileSync(backup)),count:18}),18)
+ const view=await postgres.execute(pg,co,co.operators[0],{action:'workspace'})
+ assert.equal(new Set(view.rows.map(r=>r.app)).size,18)
+ console.log('OK PostgreSQL local • migração dos 18 módulos com conferência de conteúdo')
+}finally{await pg.close()}
 await p.setInputFiles('#accounts input[type=file]',backup)
 await p.getByText('Restaurar arquivo selecionado').click()
 await p.getByText('18 registros • versão '+(version+2),{exact:false}).waitFor()
