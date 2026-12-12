@@ -8,7 +8,7 @@ if(!process.argv[2])await p.route('**/*',r=>{let u=new URL(r.request().url());if
 await p.goto(origin)
 const links=await p.locator('.fabgrid a[href^="/linha2/"]').evaluateAll(x=>x.map(a=>a.href))
 assert.equal(links.length,6)
-assert.equal(await p.locator('#catalog a').count(),16)
+assert.equal(await p.locator('#catalog a').count(),18)
 for(const [i,url] of links.entries()){
  await p.goto(url)
  const click=s=>p.locator(s).click(),txt=s=>p.locator(s).innerText(),fill=(k,v)=>p.locator('#update [name='+k+']').fill(v)
@@ -54,3 +54,4 @@ for(const [i,url] of links.entries()){
 await p.close()
 }
 }finally{await b.close()}})()
+

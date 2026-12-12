@@ -73,7 +73,7 @@ function route(){
  if(w){$('app').innerHTML='<a href="#trabalhos">← Trabalhos</a><br><small>APP–'+w[0]+' / '+w[2]+'</small><h2>'+w[1]+'</h2>';w[0]==='24'?fashion():lab(w[0]==='26')}
  else if(h==='arquivo')library()
  else if(/^arte(01|24|26|27)$/.test(h)){poster(h.slice(4));history.replaceState(null,'','#trabalhos')}
- if(h==='trabalhos')$('trabalhos').scrollIntoView();else window.scrollTo(0,0)
+ if(h==='trabalhos'||h==='fabrica')$(h).scrollIntoView();else window.scrollTo(0,0)
 }
 gallery();window.onhashchange=route;route()
 

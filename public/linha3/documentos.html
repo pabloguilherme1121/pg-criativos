@@ -1,0 +1,12 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentos e prazos • PG Fábrica</title><link rel="stylesheet" href="../linha2/base.css"><link rel="stylesheet" href="layout.css"><script defer src="app.js"></script>
+<body data-app="2"><header><a href="/#fabrica">← PG Criativos</a><small>FÁBRICA 3.0 / GESTÃO</small></header>
+<main><h1>Documentos e prazos</h1><p>Acompanhe vencimentos e registre renovações. Os avisos aparecem nesta tela. Recarregar encerra a sessão.</p>
+<div class="grid"><section><h2>Novo registro</h2><form id="create">
+<label>Documento<input required maxlength="100" id="name" placeholder="Ex. Licença de teste"></label>
+<label>Responsável fictício<input required maxlength="100" id="owner"></label>
+<label>Vencimento<input type="date" min="0001-01-01" max="9999-12-31" required id="due"></label>
+<button type="submit">Cadastrar documento</button></form>
+<button id="sample">Preencher exemplo</button><p>Somente referências fictícias. Não anexe documentos nem informe dados pessoais.</p></section><section><h2 id="count" aria-live="polite"></h2>
+<label>Exibir<select id="filter"><option>Todos</option><option>Vencido</option><option>Vence hoje</option><option>A vencer (30 dias)</option><option>Regular</option></select></label>
+<div id="list"></div><button id="print">Imprimir lista</button></section></div><p role="status" id="msg"></p></main></body></html>
