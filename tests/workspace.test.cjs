@@ -62,3 +62,25 @@ test('centavos, total negativo, ordem de serviço e recorrência',()=>{
  assert.equal(apply(15,done,[r],user).date,'2028-03-02')
  assert.throws(()=>apply(15,done,[r],user))
 })
+test('novos módulos • tentativa de entrega, garantias e frete',()=>{
+ const change=(r,step,fields={})=>apply(r.app,{id:r.id,step,note:'Teste',...fields},[r],user)
+ const e=apply(14,{...record,place:'Local'},[],user)
+ assert.throws(()=>change(e,'Entregue'))
+ change(e,'Em rota');change(e,'Falha');change(e,'Nova tentativa',{date:'2027-01-02'})
+ assert.equal(change(e,'Entregue').date,'2027-01-02')
+ const g=apply(11,{...record,startDate:'2026-01-01'},[],user)
+ change(g,'Solicitação',{date:'2027-01-02',claim:'A'})
+ assert.match(g.history.at(-1).note,/Após o prazo/)
+ change(g,'Atendida')
+ assert.throws(()=>change(g,'Solicitação',{date:'2027-01-03',claim:'A'}))
+ const f=apply(10,{...record,origin:'A',place:'B',km:1200,kg:4500},[],user)
+ assert.equal(f.total,6315)
+ assert.equal(change(f,'Cotado',{total:6500}).total,6500)
+})
+test('agenda de limpeza e visitas • conflitos',()=>{
+ for(const i of [5,9]){
+ const data={...record,worker:'QA',place:'Sede',time:'11:00',duration:45}
+ const r=apply(i,data,[],user)
+ assert.throws(()=>apply(i,{...data,ref:'outro',time:'11:30'},[r],user))
+ }
+})

@@ -10,7 +10,7 @@ function notice(text,error=false){$('msg').className=error?'error':'';$('msg').t
 function logout(){
  generation++;key='';state=null;selected=null;clearTimeout(timer)
  $('gate').hidden=false;$('desk').hidden=true;$('login').reset()
- for(const id of ['who','company','tabs','area'])$(id).replaceChildren()
+ for(const id of ['who','company','tabs','area','daily'])$(id).replaceChildren()
  notice('')
 }
 function idle(){clearTimeout(timer);if(key)timer=setTimeout(logout,1200000)}
@@ -82,20 +82,28 @@ function submit(form,title,id){
   const data=Object.fromEntries(new FormData(form))
   if(id)data.id=id
   for(const k of ['interval','duration'])if(k in data)data[k]=Number(data[k])
-  for(const k of ['total','extra','discount'])if(k in data)data[k]=cents(data[k])
+  for(const k of ['total','extra','discount','km','kg'])if(k in data)data[k]=cents(data[k])
   if(selected===6&&!id)data.lines=[...form.querySelectorAll('fieldset')].map(g=>({name:g.elements.namedItem('item').value,qty:Number(g.elements.qty.value),price:cents(g.elements.price.value)}))
   request({action:'record',app:selected,revision:state.revision,data})
  }
 }
 function entry(parent){
  const el=add(parent,'section');el.id='entry'
- add(el,'h2',({3:'Novo retorno',6:'Novo orçamento',4:'Novo horário',8:'Abrir ordem',15:'Programar visita'})[selected])
+ add(el,'h2',({5:'Nova visita',14:'Programar entrega',11:'Registrar garantia',10:'Novo frete',9:'Agendar limpeza',3:'Novo retorno',6:'Novo orçamento',4:'Novo horário',8:'Abrir ordem',15:'Programar visita'})[selected])
  const f=add(el,'form')
  field(f,'ref','Referência única','text','',60)
- field(f,'description',({3:'Orçamento e próximo passo',6:'Descrição da proposta',4:'Serviço',8:'Equipamento e problema',15:'Equipamento e local'})[selected],'text','',180)
+ field(f,'description',({5:'Serviço de campo',14:'Pedido e instruções',11:'Produto e cobertura',10:'Descrição da carga',9:'Serviço e ambiente',3:'Orçamento e próximo passo',6:'Descrição da proposta',4:'Serviço',8:'Equipamento e problema',15:'Equipamento e local'})[selected],'text','',180)
  if(selected===3)field(f,'owner','Responsável')
- dateField(f,({3:'Retornar em',6:'Validade',4:'Dia do atendimento',8:'Previsão de entrega',15:'Próxima visita'})[selected])
- if(selected===4)appointment(f)
+ dateField(f,({5:'Data da visita',14:'Previsão',11:'Fim da garantia',10:'Previsão de entrega',9:'Data da limpeza',3:'Retornar em',6:'Validade',4:'Dia do atendimento',8:'Previsão de entrega',15:'Próxima visita'})[selected])
+ if([4,5,9].includes(selected))appointment(f)
+ if(selected===11)field(f,'startDate','Início da garantia','date',today())
+ if(selected===14)field(f,'owner','Responsável')
+ if(selected===10){
+  field(f,'origin','Retirada')
+  for(const [key,label] of [['km','Distância (km)'],['kg','Peso (kg)']])cash(f,key,label).max=100000
+  add(f,'p','Estimativa • R$ 15,00 + R$ 2,70/km + R$ 0,35/kg. Confirme o preço ao cotar.')
+ }
+ if([5,9,10,14].includes(selected))field(f,'place',[5,9].includes(selected)?'Local da visita':'Destino')
  if(selected===6)lines(f)
  if(selected===15)field(f,'interval','Intervalo em dias','number',30).max=365
  submit(f,'Salvar registro')
@@ -107,8 +115,10 @@ function action(box,r){
  const extra=add(f,'div')
  select.onchange=()=>{
   extra.replaceChildren()
-  if(['Retornar','Remarcar','Registrar visita'].includes(select.value))dateField(extra,select.value==='Registrar visita'?'Visita realizada em':'Nova data')
+  if(['Retornar','Remarcar','Registrar visita','Nova tentativa','Solicitação'].includes(select.value))dateField(extra,select.value==='Registrar visita'?'Visita realizada em':select.value==='Solicitação'?'Data da solicitação':'Nova data')
   if(select.value==='Remarcar')appointment(extra,r)
+  if(select.value==='Solicitação')field(extra,'claim','Referência da solicitação','text','',60)
+  if(select.value==='Cotado')cash(extra,'total','Preço confirmado (R$)',(r.total/100).toFixed(2))
   if(select.value==='Orçada')cash(extra,'total','Valor do orçamento (R$)')
  }
  select.onchange()
@@ -116,9 +126,12 @@ function action(box,r){
  submit(f,'Registrar etapa',r.id)
 }
 function card(parent,r){
- const box=add(parent,'article')
+ const box=add(parent,'article');box.id='row-'+r.id;box.tabIndex=-1
  add(box,'small',r.status+' • '+fmt(r.date)+(r.time?' às '+r.time:''))
  add(box,'h3',r.ref);add(box,'p',r.description)
+ if(r.place)add(box,'p',(r.origin?r.origin+' → ':'')+r.place)
+ if(r.km)add(box,'p',r.km/100+' km • '+r.kg/100+' kg')
+ if(r.startDate)add(box,'p','Garantia • '+fmt(r.startDate)+' a '+fmt(r.date))
  if(r.owner)add(box,'p','Responsável • '+r.owner)
  if(r.worker)add(box,'p',r.worker+' • '+r.duration+' min')
  if(r.interval)add(box,'p','Intervalo de '+r.interval+' dias')
@@ -126,7 +139,7 @@ function card(parent,r){
   for(const line of r.lines)add(box,'p',line.qty+' × '+line.name+' • '+money(line.price)+' = '+money(line.qty*line.price))
   add(box,'p','Desconto '+money(r.discount)+' • Acréscimo '+money(r.extra))
  }
- if(r.total)add(box,'h3','Total • '+money(r.total))
+ if(r.total)add(box,'h3',(r.app===10&&r.status==='Solicitado'?'Estimativa • ':'Total • ')+money(r.total))
  const history=add(box,'details');add(history,'summary','Histórico ('+r.history.length+')')
  for(const h of r.history)add(history,'p',new Date(h.at).toLocaleString('pt-BR')+' • '+h.by+' • '+h.step+' • '+h.note+' • '+fmt(h.done||h.date)+(h.time?' '+h.time:''))
  button(box,'Imprimir ficha',()=>{box.classList.add('printing');try{window.print()}finally{box.classList.remove('printing')}})
@@ -137,25 +150,65 @@ function render(){
  $('desk').style.setProperty('--brand',state.color||'#153732')
  $('company').textContent=state.brand
  $('who').textContent=state.operator+' / '+(state.role==='edicao'?'Edição':'Consulta')+' • v'+state.revision
- $('tabs').replaceChildren();$('area').replaceChildren()
+ dashboard();$('tabs').replaceChildren();$('area').replaceChildren()
  if(!state.apps.includes(selected))selected=state.apps[0]
  if(selected===undefined){add($('area'),'p','Nenhum aplicativo em Piloto ou Ativo. Consulte o administrador.');return}
  for(const id of state.apps)button($('tabs'),products[id][0],()=>{if(!busy){selected=id;notice('');render()}}).setAttribute('aria-pressed',id===selected)
- add($('area'),'h2',products[selected][0])
+ add($('area'),'h2',products[selected][0]);add($('area'),'p',products[selected][1]+' • '+new Date().toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}))
  const grid=add($('area'),'div');grid.className='grid'
  if(state.role==='edicao')entry(grid)
  const section=add(grid,'section');section.id='records'
  const rows=state.rows.filter(x=>x.app===selected).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))
- const overdue=x=>x.date<=today()&&x.actions.length
+ const overdue=x=>x.date<=today()&&pending(x)
  add(section,'h2',rows.length+(rows.length===1?' registro • ':' registros • ')+rows.filter(overdue).length+' para hoje ou em atraso')
  const q=field(section,'q','Buscar referência ou descrição','search');q.required=false
  const menu=add(add(section,'label','Mostrar'),'select')
  for(const t of ['Todos','Hoje e atrasados','Em aberto','Encerrados'])menu.add(new Option(t,t))
+ const status=add(add(section,'label','Situação'),'select')
+ status.add(new Option('Todas',''))
+ for(const x of new Set(rows.map(r=>r.status)))status.add(new Option(x,x))
  const out=add(section,'div')
  function draw(){
   out.replaceChildren()
-  for(const r of rows)if([true,overdue(r),r.actions.length,!r.actions.length][menu.selectedIndex]&&[r.ref,r.description,r.worker,r.owner].join(' ').toLowerCase().includes(q.value.toLowerCase()))card(out,r)
+  for(const r of rows)if([true,overdue(r),pending(r),!pending(r)][menu.selectedIndex]&&(!status.value||status.value===r.status)&&matches(r,q.value))card(out,r)
   if(!out.childElementCount)add(out,'p','Nenhum registro neste filtro.')
  }
- q.oninput=menu.onchange=draw;draw()
+ q.oninput=menu.onchange=status.onchange=draw;draw()
+}
+function pending(r){return r.actions.length>0&&!['Atendida','Recusada'].includes(r.status)}
+function matches(r,value){
+ const norm=s=>s.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ return norm([r.ref,r.description,r.worker,r.owner,r.place,r.origin,r.status,products[r.app][0]].join(' ')).includes(norm(value))
+}
+function dashboard(){
+ const root=$('daily');root.replaceChildren()
+ const now=today(),all=state.rows.slice().sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))
+ const stats=add(root,'div');stats.className='stats'
+ const details=add(root,'details');add(details,'summary','Agenda e busca em todos os aplicativos')
+ const search=field(details,'find','Pesquisar cliente, referência, equipe ou serviço','search');search.required=false
+ const list=add(details,'div')
+ let filter=()=>true
+ function draw(){
+  list.replaceChildren()
+  const rows=all.filter(r=>filter(r)&&matches(r,search.value))
+  add(list,'p',rows.length+' resultado(s) • ordenados por data')
+  for(const r of rows){
+   const line=button(list,'',()=>{
+    if(busy)return
+    selected=r.app;render()
+    const target=$('row-'+r.id);target.focus();target.scrollIntoView({block:'center'})
+   })
+   add(line,'strong',r.ref+' • '+products[r.app][0])
+   add(line,'span',fmt(r.date)+(r.time?' '+r.time:'')+' · '+r.status+' ↗')
+  }
+ }
+ for(const [title,test] of [['Atrasados',r=>pending(r)&&r.date<now],['Para hoje',r=>pending(r)&&r.date===now],['Em aberto',pending],['Todos',()=>true]]){
+  const b=button(stats,'',()=>{
+   details.open=true;filter=test;search.value=''
+   for(const x of stats.children)x.setAttribute('aria-pressed',x===b)
+   draw();search.focus()
+  })
+  add(b,'span',title);add(b,'strong',all.filter(test).length)
+ }
+ search.oninput=draw;draw()
 }

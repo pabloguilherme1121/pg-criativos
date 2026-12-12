@@ -17,7 +17,7 @@ function factory(c){
  root.hidden=false
  const cfg=c.portfolio||{apps:[],brand:c.name.slice(0,70),color:'#153732',shared:false}
  const all=data.clients.flatMap(x=>x.portfolio?.apps||[])
- root.innerHTML='<details><summary>Fábrica 5.0 • '+cfg.apps.length+' produtos nesta empresa</summary><p id="overview"></p><form id="setup"><div class="row"><label>Marca do cliente<input required maxlength="70" id="brand"></label><label>Cor de destaque<input type="color" id="accent"></label></div><div id="subscriptions"></div><label><input type="checkbox" id="publishApps"> Exibir no link exclusivo deste cliente os produtos em demonstração, piloto ou ativos</label><p>O link permite visualizar as demonstrações. Notas, prazos e valores ficam no Estúdio. O status é um registro administrativo.</p><button>Salvar portfólio</button></form><div id="factoryActions"></div></details>'
+ root.innerHTML='<details><summary>Fábrica 6.0 • '+cfg.apps.length+' produtos nesta empresa</summary><p id="overview"></p><form id="setup"><div class="row"><label>Marca do cliente<input required maxlength="70" id="brand"></label><label>Cor de destaque<input type="color" id="accent"></label></div><div id="subscriptions"></div><label><input type="checkbox" id="publishApps"> Exibir no link exclusivo deste cliente os produtos em demonstração, piloto ou ativos</label><p>O link permite visualizar as demonstrações. Notas, prazos e valores ficam no Estúdio. O status é um registro administrativo.</p><button>Salvar portfólio</button></form><div id="factoryActions"></div></details>'
  $('overview').textContent='Carteira geral • '+all.filter(x=>x.stage==='Piloto').length+' pilotos • '+all.filter(x=>x.stage==='Ativo').length+' ativos • '+all.filter(x=>x.due&&x.due<=today()&&x.stage!=='Pausado').length+' prazos até hoje'
  $('brand').value=cfg.brand;$('accent').value=cfg.color;$('publishApps').checked=cfg.shared
  accounts(root,c)
@@ -131,7 +131,7 @@ function accounts(root,c){
  }
  if(!c.hasWorkspace)return
  const tools=element('div','')
- panel.append(element('h3','Banco operacional • cinco aplicativos'),element('p','A cópia inclui os registros operacionais, sem chaves, CRM, mídias ou fichas antigas. Arquivo criptografado. A recuperação requer a empresa original e sua chave interna no Estúdio. Guarde em local protegido.'),tools)
+ panel.append(element('h3','Banco operacional • dez aplicativos'),element('p','A cópia inclui os registros operacionais, sem chaves, CRM, mídias ou fichas antigas. Arquivo criptografado. A recuperação requer a empresa original e sua chave interna no Estúdio. Guarde em local protegido.'),tools)
  const call=(action,extra)=>api(action,{client:c.id,...extra})
  async function load(s){
   s=s||await call('overview')
