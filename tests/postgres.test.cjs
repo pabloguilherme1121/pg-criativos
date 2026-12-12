@@ -20,6 +20,12 @@ test('PostgreSQL • migração, paginação, isolamento, permissões, conflito 
  const run=(b,user=u)=>execute(pg,c,user,b)
  assert.equal((await run({action:'workspace'})).rows.length,201)
  await assert.rejects(execute(pg,{...c,id:'e'.repeat(32)},u,{action:'workspace'}))
+ const first=await run({action:'workspace',pageSize:200})
+ assert.equal(first.rows.length,200)
+ const last=await run({action:'workspace',pageSize:200,after:first.next,revision:first.revision})
+ assert.equal(last.rows.length,1)
+ assert.equal(new Set([...first.rows,...last.rows].map(x=>x.id)).size,201)
+ await assert.rejects(run({action:'workspace',pageSize:10,after:first.next,revision:0}),e=>e.code===409)
  const add={action:'record',app:3,revision:1,data}
  await assert.rejects(run(add,{...u,rights:{3:'read'}}))
  assert.equal((await run(add)).rows.length,202)

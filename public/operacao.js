@@ -23,19 +23,31 @@ function idle(){clearTimeout(timer);if(key)timer=setTimeout(logout,1200000)}
 for(const e of ['keydown','pointerdown'])document.addEventListener(e,idle)
 window.addEventListener('pagehide',logout)
 $('exit').onclick=logout
+async function readPage(payload){
+ return fetch('/api/studio',{method:'POST',cache:'no-store',redirect:'error',headers:{Authorization:'Operator '+key,'Content-Type':'application/json'},body:JSON.stringify({...payload,pageSize:100})})
+}
 async function request(payload){
  if(busy)return
  busy=true
  const epoch=generation
  notice('Aguarde…')
  try{
-  const r=await fetch('/api/studio',{method:'POST',cache:'no-store',redirect:'error',headers:{Authorization:'Operator '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  const r=await readPage(payload)
   const response=await r.json()
   if(epoch!==generation)return
   if(!r.ok){
    if(r.status===401||r.status===403||!state)logout()
    notice(({401:'Chave inválida ou revogada.',403:'Acesso indisponível. Entre novamente.',409:'Registro repetido, horário ocupado ou versão alterada. Atualize e confira os dados.',413:'Limite de armazenamento alcançado. Consulte a administração.',400:'Confira os campos, datas e valores.'})[r.status]||'Serviço indisponível.',true)
    return
+  }
+  while(response.next){
+   const page=await readPage({action:'workspace',revision:response.revision,after:response.next})
+   if(epoch!==generation)return
+   if(!page.ok){if([401,403].includes(page.status))logout();return notice('A lista mudou ou a conexão falhou. Atualize os dados.',true)}
+   const part=await page.json()
+   if(epoch!==generation)return
+   if(part.revision!==response.revision||JSON.stringify(part.apps)!==JSON.stringify(response.apps)||part.next===response.next)return logout()
+   response.rows.push(...part.rows);response.next=part.next
   }
   state=response;idle();render()
   notice(payload.action==='record'?'Registro salvo • versão '+state.revision:'')
