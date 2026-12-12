@@ -84,3 +84,14 @@ test('agenda de limpeza e visitas • conflitos',()=>{
  assert.throws(()=>apply(i,{...data,ref:'outro',time:'11:30'},[r],user))
  }
 })
+test('ETag fraco usa metadado correspondente sem sobrescrever versão nova',async()=>{
+ const {write}=require('../lib/conditional.cjs')
+ const old=blob.put,head=blob.head
+ try{
+  let tag='"1"'
+  blob.head=async()=>({etag:tag})
+  blob.put=async(k,v,o)=>{if(o.ifMatch!==tag)throw Error('Precondition');return true}
+  assert.equal(await write('test','body','W/"1"'),true)
+  tag='"2"';await assert.rejects(write('test','body','W/"1"'))
+ }finally{blob.put=old;blob.head=head}
+})
