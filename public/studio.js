@@ -52,6 +52,7 @@ function draw(){
   $('tools').dataset.client=c?.id||'';$('upload').reset();$('canAnswer').checked=false
  }
  operations(c)
+ factory(c)
  $('tools').hidden=!c
  if(c){
  $('toggle').textContent=c.token?'Revogar link':'Criar link exclusivo'

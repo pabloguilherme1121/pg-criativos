@@ -182,3 +182,4 @@ footer strong{color:#2a415a}
 }
 
 .pgback{display:block;padding:12px 5%;background:#191924;color:#fff;font:600 14px system-ui;text-decoration:none}@media print{.pgback{display:none}}
+@media screen{button,select,input:not([type=checkbox],[type=radio],[type=hidden]){min-height:44px!important}a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #2165e1;outline-offset:3px} .pgback{line-height:22px}}

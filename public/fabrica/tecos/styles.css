@@ -7,3 +7,4 @@
 @media print{.topbar,.hero,.steps,.order-panel,.feedback-section,.footer,.receipt-panel button,.receipt-panel .tiny,.section-header{display:none!important}.demo-section{padding:0}.app-grid{display:block}.receipt-panel{box-shadow:none;border:none;padding:0}.receipt-panel pre{font-size:13px;max-height:none;white-space:pre-wrap;border:0;padding:0;background:#fff}.receipt-panel h3{font-size:19px}.wrap{width:100%}}
 
 .pgback{display:block;padding:12px 5%;background:#191924;color:#fff;font:600 14px system-ui;text-decoration:none}@media print{.pgback{display:none}}
+@media screen{button,select,input:not([type=checkbox],[type=radio],[type=hidden]){min-height:44px!important}a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #2165e1;outline-offset:3px} .pgback{line-height:22px}}

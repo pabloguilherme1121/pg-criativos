@@ -70,7 +70,7 @@ function lab(pizza){
 function route(){
  let h=location.hash.slice(1),w=works.find(x=>'app'+x[0]===h&&x[0]!=='01')
  $('home').hidden=!!w||h==='arquivo';$('arquivo').hidden=h!=='arquivo';$('app').hidden=!w
- if(w){$('app').innerHTML='<a href="#trabalhos">← Trabalhos</a><br><small>APP–'+w[0]+' / '+w[2]+'</small><h2>'+w[1]+'</h2>';w[0]==='24'?fashion():lab(w[0]==='26')}
+ if(w){$('app').innerHTML='<a href="#fabrica">← PG Fábrica</a><br><small>APP–'+w[0]+' / '+w[2]+'</small><h2>'+w[1]+'</h2>';w[0]==='24'?fashion():lab(w[0]==='26')}
  else if(h==='arquivo')library()
  else if(/^arte(01|24|26|27)$/.test(h)){poster(h.slice(4));history.replaceState(null,'','#trabalhos')}
  if(h==='trabalhos'||h==='fabrica')$(h).scrollIntoView();else window.scrollTo(0,0)

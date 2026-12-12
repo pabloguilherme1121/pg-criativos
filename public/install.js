@@ -1,4 +1,4 @@
-const products=[['Vista a Cor','Moda e reservas','#app24'],['Última Fatia','Pizzaria e ocorrências','#app26'],['Em Giro','Oficina e serviços','#app27'],['De Volta ao Cliente','Orçamentos','01.html'],['AgendaSmart','Agendamentos','/fabrica/agendasmart/index.html'],['ServicoPro','Serviços locais','/fabrica/servicopro/index.html'],['OrcaPro','Orçamentos','/fabrica/orcapro/index.html'],['PedidoExpress','Pedidos','/fabrica/pedidoexpress/index.html'],['TecOS','Ordens de serviço','/fabrica/tecos/index.html'],['Higieniza','Limpeza','/fabrica/higieniza/index.html'],['FreteCerto','Fretes','/linha2/fretecerto.html'],['Garantias','Pós-venda','/linha2/garantias.html'],['Contratos','Gestão documental','/linha2/contratos.html'],['Inspeção QR','Inspeções','/linha2/inspecao-qr.html'],['Entregas','Logística','/linha2/entregas.html'],['Manutenção Recorrente','Manutenção','/linha2/manutencao-recorrente.html'],['Documentos','Documentos digitais','/linha3/documentos.html'],['Radar Licitações','Pesquisa comercial','/linha3/radar.html']]
+
 const search=document.querySelector('#searchApps'),catalog=document.querySelector('#catalog')
 function displayCatalog(){
  const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -16,3 +16,45 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch
 window.addEventListener('beforeinstallprompt',e=>{
  e.preventDefault();const b=document.createElement('button');b.textContent='Instalar PG Criativos';b.onclick=async()=>{await e.prompt();b.remove()};document.querySelector('footer').append(b)
 })
+;(()=>{
+ const id=k=>document.getElementById(k)
+ const groups=['Comércio','Alimentação','Oficinas','Comércio','Serviços','Serviços','Gestão','Alimentação','Oficinas','Serviços','Logística','Comércio','Gestão','Serviços','Logística','Serviços','Gestão','Gestão']
+ const cards=[...document.querySelectorAll('.fabgrid a')],selected=new Set()
+ const key='pg-selection-v4'
+ try{for(const i of JSON.parse(sessionStorage.getItem(key)||'[]'))if(Number.isInteger(i)&&products[i])selected.add(i)}catch{}
+ function btn(t,fn){const b=document.createElement('button');b.textContent=t;b.onclick=fn;return b}
+ function draw(){
+  try{sessionStorage.setItem(key,JSON.stringify([...selected]))}catch{}
+  id('quantity').textContent=selected.size
+  const names=[...selected].map(i=>products[i][0])
+  id('chosen').replaceChildren(...[...selected].map(i=>btn('Remover '+products[i][0]+' ×',()=>{selected.delete(i);draw()})))
+  id('requestText').value=names.length?'Olá, Pablo! Gostaria de uma demonstração e de uma proposta para '+names.join(', ')+'. Podemos conversar sobre implantação, suporte e prazos?':'Selecione um ou mais aplicativos abaixo.'
+  id('copyRequest').disabled=!names.length;id('response').textContent=''
+  for(const a of cards){
+   const on=selected.has(+a.dataset.i),b=a.nextElementSibling
+   b.textContent=on?'✓ Selecionado':'+ Incluir na proposta'
+   b.setAttribute('aria-pressed',on)
+  }
+ }
+ for(const a of cards){
+  const i=products.findIndex(p=>p[2]===a.getAttribute('href'))
+  if(i<0)throw Error('Produto sem cadastro')
+  const item=document.createElement('div');a.dataset.i=i;a.before(item)
+  const b=btn('',()=>{selected.has(i)?selected.delete(i):selected.add(i);draw()})
+  b.setAttribute('aria-label','Selecionar '+products[i][0]);item.append(a,b)
+ }
+ for(const group of ['Todos',...new Set(groups)]){
+  const b=btn(group,()=>{
+   for(const a of cards)a.parentElement.hidden=group!=='Todos'&&groups[a.dataset.i]!==group
+   for(const other of id('sectors').children)other.setAttribute('aria-pressed',other===b)
+  })
+  b.setAttribute('aria-pressed',group==='Todos');id('sectors').append(b)
+ }
+ id('clearRequest').onclick=()=>{selected.clear();draw()}
+ id('copyRequest').onclick=async()=>{
+  const field=id('requestText')
+  try{await navigator.clipboard.writeText(field.value);id('response').textContent=' Solicitação copiada.'}
+  catch{field.select();id('response').textContent=' Texto selecionado. Use Copiar.'}
+ }
+ draw()
+})()
