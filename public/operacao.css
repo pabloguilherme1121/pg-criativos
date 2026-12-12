@@ -26,3 +26,4 @@ article small{background:#e0efdc;color:#244e42;font-size:13px}
 @media(max-width:700px){.stats{grid-template-columns:1fr 1fr}.stats button{padding:12px 16px}#tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}#tabs button{flex-shrink:0}.bar div{flex-basis:100%}.bar button{flex:1}#records>label{width:100%}#area>h2{font-size:26px}}
 }
 @media print{#daily{display:none}}
+ article img{display:block;max-width:100%}#tabs{max-height:14rem;overflow:auto}article a{display:inline-block;padding:12px 0}

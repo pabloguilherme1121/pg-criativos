@@ -17,7 +17,7 @@ function factory(c){
  root.hidden=false
  const cfg=c.portfolio||{apps:[],brand:c.name.slice(0,70),color:'#153732',shared:false}
  const all=data.clients.flatMap(x=>x.portfolio?.apps||[])
- root.innerHTML='<details><summary>Fábrica 6.0 • '+cfg.apps.length+' produtos nesta empresa</summary><p id="overview"></p><form id="setup"><div class="row"><label>Marca do cliente<input required maxlength="70" id="brand"></label><label>Cor de destaque<input type="color" id="accent"></label></div><div id="subscriptions"></div><label><input type="checkbox" id="publishApps"> Exibir no link exclusivo deste cliente os produtos em demonstração, piloto ou ativos</label><p>O link permite visualizar as demonstrações. Notas, prazos e valores ficam no Estúdio. O status é um registro administrativo.</p><button>Salvar portfólio</button></form><div id="factoryActions"></div></details>'
+ root.innerHTML='<details><summary>Fábrica 7.0 • '+cfg.apps.length+' produtos nesta empresa</summary><p id="overview"></p><form id="setup"><div class="row"><label>Marca do cliente<input required maxlength="70" id="brand"></label><label>Cor de destaque<input type="color" id="accent"></label></div><div id="subscriptions"></div><label><input type="checkbox" id="publishApps"> Exibir no link exclusivo deste cliente os produtos em demonstração, piloto ou ativos</label><p>O link permite visualizar as demonstrações. Notas, prazos e valores ficam no Estúdio. O status é um registro administrativo.</p><button>Salvar portfólio</button></form><div id="factoryActions"></div></details>'
  $('overview').textContent='Carteira geral • '+all.filter(x=>x.stage==='Piloto').length+' pilotos • '+all.filter(x=>x.stage==='Ativo').length+' ativos • '+all.filter(x=>x.due&&x.due<=today()&&x.stage!=='Pausado').length+' prazos até hoje'
  $('brand').value=cfg.brand;$('accent').value=cfg.color;$('publishApps').checked=cfg.shared
  accounts(root,c)
@@ -104,7 +104,7 @@ function returnsPanel(root,c){
 function accounts(root,c){
  const panel=element('details','')
  panel.id='accounts'
- panel.innerHTML='<summary>Operadores e banco de dados • '+html(c.name)+'</summary><p>Selecione os aplicativos em Piloto ou Ativo na carteira. A chave individual dá acesso a todos os produtos operacionais habilitados desta empresa. Nunca use o link de demonstração para enviar uma chave.</p><a href="/operacao.html" target="_blank" rel="noopener">Abrir portal dos operadores ↗</a><form id="issue"><label>Nome do operador<input name="operator" required maxlength="60" autocomplete="off"></label><label>Permissão<select name="role"><option value="consulta">Somente consulta</option><option value="edicao">Consulta e edição</option></select></label><button>Gerar chave individual</button></form>'
+ panel.innerHTML='<summary>Operadores e banco de dados • '+html(c.name)+'</summary><p>Selecione os aplicativos em Piloto ou Ativo na carteira. Defina os produtos permitidos para cada operador. Nunca use o link de demonstração para enviar uma chave.</p><a href="/operacao.html" target="_blank" rel="noopener">Abrir portal dos operadores ↗</a><form id="issue"><label>Nome do operador<input name="operator" required maxlength="60" autocomplete="off"></label><label>Permissão<select name="role"><option value="consulta">Somente consulta</option><option value="edicao">Consulta e edição</option></select></label><button>Gerar chave individual</button></form>'
  root.append(panel)
  const save=async(action,params)=>{
   const response=await api(action,{client:c.id,revision:c.revision,...params})
@@ -119,19 +119,43 @@ function accounts(root,c){
    $('accounts').append(dlg);dlg.showModal();text.select()
   }
  }
+ function permissions(parent,selected){
+  const group=element('fieldset','');group.append(element('legend','Aplicativos permitidos'))
+  const checks=[]
+  for(const x of c.portfolio?.apps||[]){
+   if(!['Ativo','Piloto'].includes(x.stage))continue
+   const box=element('input','');box.type='checkbox';box.value=x.id;box.checked=selected.includes(x.id)
+   const l=element('label','');l.append(box,' '+products[x.id][0]);group.append(l);checks.push(box)
+  }
+  parent.append(group)
+  return ()=>checks.filter(b=>b.checked).map(b=>Number(b.value))
+ }
+ const selected=permissions($('issue'),[])
+ $('issue').append($('issue').querySelector('button'))
  $('issue').onsubmit=e=>{
   e.preventDefault()
   const f=e.target.elements
-  if(confirm('Criar acesso a '+c.name+' para '+f.operator.value+'?'))run(()=>save('issue',{name:f.operator.value,role:f.role.value}))
+  if(!selected().length){msg('Selecione aplicativos em Piloto ou Ativo.');return}
+  if(confirm('Criar acesso a '+c.name+' para '+f.operator.value+'?'))run(()=>save('issue',{name:f.operator.value,role:f.role.value,apps:selected()}))
  }
  for(const u of c.operators||[]){
+  const detail=element('details','');detail.append(element('summary','Permissões • '+u.name));panel.append(detail)
+  const role=element('select','');role.setAttribute('aria-label','Nível de acesso');role.add(new Option('Consulta','consulta'));role.add(new Option('Edição','edicao'));role.value=u.role;detail.append(role)
+  const chosen=permissions(detail,u.apps||[3,6,4,8,15,5,14,11,10,9])
+  detail.append(button('Aplicar permissões',()=>save('permissions',{user:u.id,apps:chosen(),role:role.value})))
   panel.append(button('Revogar • '+u.name+' ('+(u.role==='edicao'?'edição':'consulta')+')',async()=>{
    if(confirm('Revogar o acesso de '+u.name+'?'))await save('revoke',{user:u.id})
   }))
  }
+ const team=element('details','');team.append(element('summary','Equipe e agenda compartilhada'))
+ team.append(element('p','Ao cadastrar o primeiro profissional, a agenda passa a aceitar apenas nomes ativos. Use a mesma grafia dos registros existentes.'))
+ const name=element('input','');name.placeholder='Nome profissional';name.maxLength=80
+ team.append(name,button('Adicionar profissional',()=>save('staff',{name:name.value})))
+ for(const x of c.staff||[])team.append(button((x.enabled?'Pausar • ':'Reativar • ')+x.name,()=>save('staff',{name:x.name,enabled:!x.enabled})))
+ panel.append(team)
  if(!c.hasWorkspace)return
  const tools=element('div','')
- panel.append(element('h3','Banco operacional • dez aplicativos'),element('p','A cópia inclui os registros operacionais, sem chaves, CRM, mídias ou fichas antigas. Arquivo criptografado. A recuperação requer a empresa original e sua chave interna no Estúdio. Guarde em local protegido.'),tools)
+ panel.append(element('h3','Banco operacional • 18 aplicativos'),element('p','A cópia inclui os registros operacionais, sem chaves, CRM, mídias ou fichas antigas. Arquivo criptografado. A recuperação requer a empresa original e sua chave interna no Estúdio. Guarde em local protegido.'),tools)
  const call=(action,extra)=>api(action,{client:c.id,...extra})
  async function load(s){
   s=s||await call('overview')

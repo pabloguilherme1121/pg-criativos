@@ -95,3 +95,35 @@ test('ETag fraco usa metadado correspondente sem sobrescrever versão nova',asyn
   tag='"2"';await assert.rejects(write('test','body','W/"1"'))
  }finally{blob.put=old;blob.head=head}
 })
+test('perda do catálogo em ambiente vazio, recuperação das chaves e recusa de sobrescrita',async()=>{
+ const {disaster}=require('../lib/recovery.cjs')
+ const db={clients:[{...a,enabled:true,operators:[{id:'old'}]}],items:[],session:{hash:'old'}}
+ const {file}=await disaster({action:'exportCatalog'},'qa',db,'E')
+ const restore={action:'restoreCatalog',file,confirm:'RESTAURAR CATALOGO AUSENTE'}
+ const empty={clients:[],items:[]}
+ let result
+ await assert.rejects(disaster(restore,'qa',db,'E'))
+ await assert.rejects(disaster(restore,'wrong',empty))
+ await assert.rejects(disaster({...restore,file:{...file,data:'bad'}},'qa',empty))
+ await disaster(restore,'qa',empty,undefined,x=>{result=x})
+ assert.equal(result.clients[0].storageKey,a.storageKey)
+ assert.equal(result.session,undefined)
+ assert.equal(result.clients[0].enabled,false)
+ assert.deepEqual(result.clients[0].operators,[])
+ assert.equal((await read(result.clients[0])).rows.length,2)
+})
+test('permissões específicas, profissional pausado e conflito entre produtos',async()=>{
+ const co=company('e')
+ co.portfolio.apps.push({id:9,stage:'Piloto'})
+ manage(co,{action:'staff',revision:0,name:'Ana'})
+ manage(co,{action:'issue',revision:1,name:'Teste',role:'edicao',apps:[4]})
+ const u=co.operators[0]
+ const save=(app,revision,worker)=>workspace(co,u,{action:'record',revision,app,data:{...record,worker,place:'Sede',time:'09:00',duration:45}})
+ await assert.rejects(save(9,0,'Ana'))
+ assert.deepEqual((await save(4,0,'Ana')).apps,[4])
+ manage(co,{action:'permissions',revision:2,user:u.id,role:'edicao',apps:[9]})
+ assert.equal((await workspace(co,u,{action:'workspace'})).rows.length,0)
+ await assert.rejects(save(9,1,'Ana'),e=>e.code===409)
+ manage(co,{action:'staff',revision:3,name:'Ana',enabled:false})
+ await assert.rejects(save(9,1,'Ana'),e=>e.code===400)
+})

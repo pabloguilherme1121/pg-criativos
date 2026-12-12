@@ -52,7 +52,12 @@ function cash(f,key,title,value='',min='0.01'){
 const cents=v=>Math.round(Number(v)*100)
 function dateField(f,label='Data',d=today()){return field(f,'date',label,'date',d)}
 function appointment(f,r){
- field(f,'worker','Profissional','text',r?.worker)
+ if(state.roster){
+  const s=add(add(f,'label','Profissional'),'select');s.name='worker';s.required=true
+  s.add(new Option(state.staff.length?'Selecione':'Sem profissionais ativos',''))
+  for(const name of state.staff)s.add(new Option(name,name))
+  if(r&&state.staff.includes(r.worker))s.value=r.worker
+ }else field(f,'worker','Profissional','text',r?.worker)
  field(f,'time','Início • Brasília','time',r?.time||'09:00')
  const minutes=field(f,'duration','Duração em minutos','number',r?.duration||60);minutes.max=720
 }
@@ -83,18 +88,22 @@ function submit(form,title,id){
   if(id)data.id=id
   for(const k of ['interval','duration'])if(k in data)data[k]=Number(data[k])
   for(const k of ['total','extra','discount','km','kg'])if(k in data)data[k]=cents(data[k])
-  if(selected===6&&!id)data.lines=[...form.querySelectorAll('fieldset')].map(g=>({name:g.elements.namedItem('item').value,qty:Number(g.elements.qty.value),price:cents(g.elements.price.value)}))
+  if([0,6,7].includes(selected)&&!id)data.lines=[...form.querySelectorAll('fieldset')].map(g=>({name:g.elements.namedItem('item').value,qty:Number(g.elements.qty.value),price:cents(g.elements.price.value)}))
   request({action:'record',app:selected,revision:state.revision,data})
  }
 }
 function entry(parent){
  const el=add(parent,'section');el.id='entry'
- add(el,'h2',({5:'Nova visita',14:'Programar entrega',11:'Registrar garantia',10:'Novo frete',9:'Agendar limpeza',3:'Novo retorno',6:'Novo orçamento',4:'Novo horário',8:'Abrir ordem',15:'Programar visita'})[selected])
+ add(el,'h2',({0:'Nova reserva',7:'Novo pedido',12:'Novo contrato',16:'Novo documento',13:'Novo equipamento',2:'Abrir atendimento',1:'Registrar ocorrência',17:'Nova oportunidade',5:'Nova visita',14:'Programar entrega',11:'Registrar garantia',10:'Novo frete',9:'Agendar limpeza',3:'Novo retorno',6:'Novo orçamento',4:'Novo horário',8:'Abrir ordem',15:'Programar visita'})[selected])
  const f=add(el,'form')
- field(f,'ref','Referência única','text','',60)
- field(f,'description',({5:'Serviço de campo',14:'Pedido e instruções',11:'Produto e cobertura',10:'Descrição da carga',9:'Serviço e ambiente',3:'Orçamento e próximo passo',6:'Descrição da proposta',4:'Serviço',8:'Equipamento e problema',15:'Equipamento e local'})[selected],'text','',180)
- if(selected===3)field(f,'owner','Responsável')
- dateField(f,({5:'Data da visita',14:'Previsão',11:'Fim da garantia',10:'Previsão de entrega',9:'Data da limpeza',3:'Retornar em',6:'Validade',4:'Dia do atendimento',8:'Previsão de entrega',15:'Próxima visita'})[selected])
+ field(f,'ref',selected===17?'Controle PNCP • 00000000000000-1-000001/2027':'Referência única','text','',60)
+ field(f,'description',({0:'Peças reservadas',7:'Itens e instruções',12:'Objeto do contrato',16:'Documento • sem anexos',13:'Equipamento',2:'Veículo e problema',1:'Pedido e ocorrência',17:'Objeto da contratação',5:'Serviço de campo',14:'Pedido e instruções',11:'Produto e cobertura',10:'Descrição da carga',9:'Serviço e ambiente',3:'Orçamento e próximo passo',6:'Descrição da proposta',4:'Serviço',8:'Equipamento e problema',15:'Equipamento e local'})[selected],'text','',180)
+ if(selected===0)field(f,'variant','Tamanho, cor e variações')
+ if(selected===7)field(f,'place','Destino ou retirada')
+ if(selected===12)field(f,'startDate','Início','date',today())
+ if(selected===13)field(f,'place','Unidade')
+ if([3,12,16,13,2,1,17].includes(selected))field(f,'owner','Responsável')
+ dateField(f,({0:'Retirada',7:'Entrega',12:'Vencimento',16:'Vencimento',13:'Inspeção prevista',2:'Previsão de entrega',1:'Prazo de resolução',17:'Encerramento',5:'Data da visita',14:'Previsão',11:'Fim da garantia',10:'Previsão de entrega',9:'Data da limpeza',3:'Retornar em',6:'Validade',4:'Dia do atendimento',8:'Previsão de entrega',15:'Próxima visita'})[selected])
  if([4,5,9].includes(selected))appointment(f)
  if(selected===11)field(f,'startDate','Início da garantia','date',today())
  if(selected===14)field(f,'owner','Responsável')
@@ -104,7 +113,7 @@ function entry(parent){
   add(f,'p','Estimativa • R$ 15,00 + R$ 2,70/km + R$ 0,35/kg. Confirme o preço ao cotar.')
  }
  if([5,9,10,14].includes(selected))field(f,'place',[5,9].includes(selected)?'Local da visita':'Destino')
- if(selected===6)lines(f)
+ if([0,6,7].includes(selected))lines(f)
  if(selected===15)field(f,'interval','Intervalo em dias','number',30).max=365
  submit(f,'Salvar registro')
 }
@@ -115,7 +124,7 @@ function action(box,r){
  const extra=add(f,'div')
  select.onchange=()=>{
   extra.replaceChildren()
-  if(['Retornar','Remarcar','Registrar visita','Nova tentativa','Solicitação'].includes(select.value))dateField(extra,select.value==='Registrar visita'?'Visita realizada em':select.value==='Solicitação'?'Data da solicitação':'Nova data')
+  if(['Retornar','Remarcar','Registrar visita','Nova tentativa','Solicitação','Renovar','Pendência','Inspeção OK'].includes(select.value))dateField(extra,select.value==='Registrar visita'?'Visita realizada em':select.value==='Solicitação'?'Data da solicitação':'Nova data')
   if(select.value==='Remarcar')appointment(extra,r)
   if(select.value==='Solicitação')field(extra,'claim','Referência da solicitação','text','',60)
   if(select.value==='Cotado')cash(extra,'total','Preço confirmado (R$)',(r.total/100).toFixed(2))
@@ -129,9 +138,17 @@ function card(parent,r){
  const box=add(parent,'article');box.id='row-'+r.id;box.tabIndex=-1
  add(box,'small',r.status+' • '+fmt(r.date)+(r.time?' às '+r.time:''))
  add(box,'h3',r.ref);add(box,'p',r.description)
+ if(r.variant)add(box,'p',r.variant)
+ if(r.source){const a=add(box,'a','Conferir edital no PNCP ↗');a.href=r.source;a.target='_blank';a.rel='noopener noreferrer'}
+ if(r.app===13){
+  const qr=qrcode(0,'M');qr.addData(r.id);qr.make()
+  const image=add(box,'img');image.src=qr.createDataURL(4,16);image.alt='Etiqueta do equipamento '+r.ref
+  const a=add(box,'a','Baixar etiqueta QR');a.href=image.src;a.download=r.id+'.gif'
+  add(box,'p',r.id)
+ }
  if(r.place)add(box,'p',(r.origin?r.origin+' → ':'')+r.place)
  if(r.km)add(box,'p',r.km/100+' km • '+r.kg/100+' kg')
- if(r.startDate)add(box,'p','Garantia • '+fmt(r.startDate)+' a '+fmt(r.date))
+ if(r.startDate)add(box,'p',(r.app===12?'Vigência • ':'Garantia • ')+fmt(r.startDate)+' a '+fmt(r.date))
  if(r.owner)add(box,'p','Responsável • '+r.owner)
  if(r.worker)add(box,'p',r.worker+' • '+r.duration+' min')
  if(r.interval)add(box,'p','Intervalo de '+r.interval+' dias')
@@ -154,6 +171,8 @@ function render(){
  if(!state.apps.includes(selected))selected=state.apps[0]
  if(selected===undefined){add($('area'),'p','Nenhum aplicativo em Piloto ou Ativo. Consulte o administrador.');return}
  for(const id of state.apps)button($('tabs'),products[id][0],()=>{if(!busy){selected=id;notice('');render()}}).setAttribute('aria-pressed',id===selected)
+ const active=$('tabs').querySelector('[aria-pressed=true]')
+ $('tabs').scrollLeft=Math.max(0,active.offsetLeft-$('tabs').offsetLeft-12)
  add($('area'),'h2',products[selected][0]);add($('area'),'p',products[selected][1]+' • '+new Date().toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}))
  const grid=add($('area'),'div');grid.className='grid'
  if(state.role==='edicao')entry(grid)
@@ -175,24 +194,29 @@ function render(){
  }
  q.oninput=menu.onchange=status.onchange=draw;draw()
 }
-function pending(r){return r.actions.length>0&&!['Atendida','Recusada'].includes(r.status)}
+function pending(r){return r.actions.length>0&&!['Atendida','Recusada','Inspeção OK'].includes(r.status)}
 function matches(r,value){
  const norm=s=>s.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
- return norm([r.ref,r.description,r.worker,r.owner,r.place,r.origin,r.status,products[r.app][0]].join(' ')).includes(norm(value))
+ return norm([r.id,r.ref,r.description,r.worker,r.owner,r.place,r.origin,r.status,products[r.app][0]].join(' ')).includes(norm(value))
 }
 function dashboard(){
  const root=$('daily');root.replaceChildren()
  const now=today(),all=state.rows.slice().sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))
+ if(state.used>=80)add(root,'p','Banco em '+state.used+'% da capacidade. Solicite ao administrador uma cópia e revisão do espaço antes de continuar.')
  const stats=add(root,'div');stats.className='stats'
  const details=add(root,'details');add(details,'summary','Agenda e busca em todos os aplicativos')
  const search=field(details,'find','Pesquisar cliente, referência, equipe ou serviço','search');search.required=false
+ const person=add(add(details,'label','Agenda compartilhada • profissional'),'select')
+ person.add(new Option('Toda a equipe',''))
+ for(const name of new Set(all.map(r=>r.worker).filter(Boolean)))person.add(new Option(name,name))
+ person.onchange=draw
  const list=add(details,'div')
  let filter=()=>true
  function draw(){
   list.replaceChildren()
-  const rows=all.filter(r=>filter(r)&&matches(r,search.value))
-  add(list,'p',rows.length+' resultado(s) • ordenados por data')
-  for(const r of rows){
+  const rows=all.filter(r=>(!person.value||person.value===r.worker)&&filter(r)&&matches(r,search.value))
+  add(list,'p',rows.length+' resultado(s) • ordenados por data'+(rows.length>100?' • primeiros 100, refine a busca':''))
+  for(const r of rows.slice(0,100)){
    const line=button(list,'',()=>{
     if(busy)return
     selected=r.app;render()
@@ -204,7 +228,7 @@ function dashboard(){
  }
  for(const [title,test] of [['Atrasados',r=>pending(r)&&r.date<now],['Para hoje',r=>pending(r)&&r.date===now],['Em aberto',pending],['Todos',()=>true]]){
   const b=button(stats,'',()=>{
-   details.open=true;filter=test;search.value=''
+   details.open=true;filter=test;search.value='';person.value=''
    for(const x of stats.children)x.setAttribute('aria-pressed',x===b)
    draw();search.focus()
   })

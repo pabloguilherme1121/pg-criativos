@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('fs'),{chromium}=require('playwright'),path=require('path'),blob=require('@vercel/blob')
 process.env.PG_ADMIN_SHA256='0'.repeat(64);process.env.BLOB_READ_WRITE_TOKEN='test-only'
 let db={clients:[{id:'a'.repeat(32),name:'Cliente fictício',enabled:false,rev:'0'}],items:[{id:'v1',name:'Cartaz',status:'aprovados',client:'a'.repeat(32),round:1,size:12,type:'image/png'}]}
-db.clients[0].portfolio={brand:'Empresa de teste',color:'#137344',apps:[3,4,6,8,15,5,14,11,10,9].map(id=>({id,stage:'Piloto'}))}
+db.clients[0].portfolio={brand:'Empresa de teste',color:'#137344',apps:[3,4,6,8,15,5,14,11,10,9,7,0,12,16,13,2,1,17].map(id=>({id,stage:'Piloto'}))}
 const files=new Map()
 blob.get=async k=>{
  const v=k==='pg/v1/catalog.json'?db:files.get(k)
@@ -27,7 +27,7 @@ await p.goto('https://studio.invalid/studio.html');await p.waitForFunction(()=>d
 db.session={hash:await p.inputValue('#key'),until:Date.now()+60000}
 await p.click('#login .btn');await p.waitForSelector('#perfil',{state:'attached'})
 await p.click('#accounts summary')
-await p.fill('#issue input','Operador QA');await p.selectOption('#issue select','edicao');await p.click('#issue button')
+await p.fill('#issue [name=operator]','Operador QA');await p.selectOption('#issue select','edicao');for(const el of await p.locator('#issue [type=checkbox]').all())await el.check();await p.click('#issue button')
 const key=await p.inputValue('#accounts dialog textarea')
 assert.equal(key.length,130)
 await p.click('#accounts dialog button')
@@ -42,13 +42,15 @@ async function login(){
 await login()
 let version=0
 const wait=async()=>{version++;await q.waitForFunction(v=>document.getElementById('who').textContent.endsWith('v'+v),version)}
-for(const [i,steps] of [['Retornar','Venda informada'],['Aceita'],['Confirmado','Concluído'],['Orçada','Autorizada','Em execução','Concluída','Entregue'],['Registrar visita'],['Agendado','Em execução','Concluído'],['Em rota','Falha','Nova tentativa','Entregue'],['Solicitação','Atendida'],['Cotado','Aceito','Em trânsito','Concluído'],['Confirmado','Em execução','Concluído']].entries()){
+for(const [i,steps] of [['Retornar','Venda informada'],['Aceita'],['Confirmado','Concluído'],['Orçada','Autorizada','Em execução','Concluída','Entregue'],['Registrar visita'],['Agendado','Em execução','Concluído'],['Em rota','Falha','Nova tentativa','Entregue'],['Solicitação','Atendida'],['Cotado','Aceito','Em trânsito','Concluído'],['Confirmado','Em execução','Concluído'],['Em preparo','Pronto','Entregue'],['Confirmada','Retirada'],['Renovar','Encerrado'],['Renovar','Arquivado'],['Pendência','Inspeção OK'],['Diagnóstico','Autorizado','Em serviço','Pronto','Entregue'],['Em análise','Resolvida'],['Participar','Proposta enviada','Ganha']].entries()){
  await q.locator('#tabs button').nth(i).click()
- await field('ref','REF-'+i);await field('description','Serviço de teste')
+ await field('ref',i===17?'00000000000000-1-000001/2027':'REF-'+i);await field('description','Serviço de teste')
  if(i===0)await field('owner','Equipe A')
- if(i===1){await field('item','Mão de obra');await field('price','12.35');await field('qty',3)}
- if([5,6,8,9].includes(i))await field('place','Setor QA')
- if(i===6)await field('owner','Equipe A')
+ if([1,10,11].includes(i)){await field('item','Mão de obra');await field('price','12.35');await field('qty',3)}
+ if([5,6,8,9,10,14].includes(i))await field('place','Setor QA')
+ if(i===11)await field('variant','M Azul')
+ if(i===12)await field('startDate','2024-01-01')
+ if(i===6||i>=12)await field('owner','Equipe A')
  if(i===8){await field('origin','Oficina');await field('km',12);await field('kg',45)}
  if([2,5,9].includes(i))await field('worker','Equipe B')
  await click('#entry button[type=submit]');await wait().catch(async e=>{console.log(errors,await q.innerText('#msg'),await q.locator('input:invalid').evaluateAll(es=>es.map(x=>x.name)));throw e})
@@ -57,6 +59,7 @@ for(const [i,steps] of [['Retornar','Venda informada'],['Aceita'],['Confirmado',
   await q.locator('article details').last().locator('summary').click()
   await q.selectOption('article form select',{label:step})
   await q.fill('article [name=note]','Anotação de teste')
+  if(step==='Renovar'||step==='Inspeção OK')await q.fill('article [name=date]','2090-01-01')
   if(step==='Solicitação')await q.fill('article [name=claim]','QA-01')
   if(step==='Orçada')await q.fill('article [name=total]','199.90')
   await click('article form button');await wait()
@@ -84,7 +87,7 @@ assert.match(await q.innerText('article'),/Venda informada/)
 assert.equal([...files.values()][0].revision,version)
 assert(!JSON.stringify([...files.values()]).includes('Anotação'))
 await p.getByText('Consultar banco e recuperação').click()
-await p.getByText(/10 registros • versão/).waitFor()
+await p.getByText(/18 registros • versão/).waitFor()
 const download=p.waitForEvent('download')
 await p.getByText('Baixar cópia criptografada').click()
 const backup=await (await download).path()
@@ -92,7 +95,7 @@ await p.getByText('Recuperar versão anterior').click()
 await p.getByText('Recuperação concluída.',{exact:false}).waitFor()
 await p.setInputFiles('#accounts input[type=file]',backup)
 await p.getByText('Restaurar arquivo selecionado').click()
-await p.getByText('10 registros • versão '+(version+2),{exact:false}).waitFor()
+await p.getByText('18 registros • versão '+(version+2),{exact:false}).waitFor()
 await p.getByText(/Revogar • Operador QA/).click()
 await p.waitForFunction(()=>data.clients[0].operators.length===0)
 await click('#refresh');await q.waitForSelector('#gate');assert.deepEqual(errors,[])
