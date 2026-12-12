@@ -1,0 +1,64 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const blob=require('@vercel/blob')
+process.env.BLOB_READ_WRITE_TOKEN='unit-test-only'
+const {manage,authenticate,workspace}=require('../lib/workspace.cjs')
+const {apply}=require('../lib/workflows.cjs')
+const store=new Map()
+blob.get=async k=>store.has(k)?{stream:new Response(store.get(k)).body,statusCode:200,blob:{etag:String(JSON.parse(store.get(k)).revision)}}:null
+blob.put=async(k,s,o)=>{
+ if(store.has(k))assert.equal(o.ifMatch,String(JSON.parse(store.get(k)).revision))
+ assert.equal(o.access,'private');store.set(k,s)
+}
+const company=n=>({id:n.repeat(32),name:n,storageKey:'d'.repeat(64),portfolio:{apps:[3,4,6,8,15].map(id=>({id,stage:'Ativo'}))}})
+const a=company('a'),b=company('b'),record={ref:'P1',date:'2027-01-01',description:'Teste',owner:'QA'}
+const user={id:'qa',role:'edicao',name:'Ana'}
+const read=c=>workspace(c,user,{action:'workspace'})
+const put=(c,revision,data)=>workspace(c,user,{action:'record',app:3,revision,data})
+test('chaves individuais, revogação e empresa vinculada',()=>{
+ const {key}=manage(a,{action:'issue',name:'QA',role:'consulta',revision:0})
+ const match=['',...key.split('.')]
+ assert.equal(authenticate({clients:[a,b]},match).c,a)
+ assert.throws(()=>authenticate({clients:[a,b]},['',b.id,...match.slice(2)]))
+ manage(a,{action:'revoke',user:match[2],revision:1})
+ assert.throws(()=>authenticate({clients:[a,b]},match))
+})
+test('SQLite independente, concorrência, restauração e assinatura',async()=>{
+ await put(a,0,record);assert.equal((await read(b)).rows.length,0)
+ await put(b,0,{...record,description:'Empresa B'})
+ const backup=await workspace(a,null,{action:'backup'})
+ assert.equal(backup.count,1)
+ await assert.rejects(put(a,0,{...record,ref:'P2'}))
+ await put(a,1,{...record,ref:'P2'})
+ const restore={action:'recover',revision:2,snapshot:backup.snapshot}
+ await assert.rejects(workspace(b,null,{...restore,revision:1}))
+ await assert.rejects(workspace(a,null,{...restore,snapshot:{...backup.snapshot,data:'bad'}}))
+ assert.equal((await workspace(a,null,restore)).count,1)
+ assert.equal((await workspace(a,null,{action:'recover',revision:3,previous:true})).count,2)
+ assert.equal((await read(b)).rows[0].description,'Empresa B')
+ assert.equal(store.size,2)
+})
+test('consulta, aplicativos pausados e acesso ao backup',async()=>{
+ await assert.rejects(workspace(a,{...user,role:'consulta'},{action:'record',app:3,revision:4,data:record}))
+ await assert.rejects(workspace(a,user,{action:'backup'}))
+ const c=company('c');c.portfolio.apps[0].stage='Pausado';await assert.rejects(put(c,0,record))
+})
+test('conflitos na agenda, remarcação e cancelamento',()=>{
+ const d={...record,worker:'Ana',duration:60,time:'09:00'}
+ const x=apply(4,d,[],user)
+ assert.throws(()=>apply(4,{...d,ref:'X',time:'09:59'},[x],user))
+ const y=apply(4,{...d,ref:'Y',time:'10:00'},[x],user)
+ assert.throws(()=>apply(4,{...d,id:y.id,step:'Remarcar',note:'QA'},[x,y],user))
+ apply(4,{id:x.id,step:'Cancelado',note:'QA'},[x],user)
+ assert.equal(apply(4,{...d,id:y.id,step:'Remarcar',note:'QA'},[x,y],user).time,'09:00')
+})
+test('centavos, total negativo, ordem de serviço e recorrência',()=>{
+ const d={...record,lines:[{name:'Serviço',price:101,qty:3}],discount:5,extra:12}
+ assert.equal(apply(6,d,[],user).total,310)
+ assert.throws(()=>apply(6,{...d,discount:500},[],user))
+ const os=apply(8,record,[],user)
+ assert.throws(()=>apply(8,{id:os.id,step:'Entregue',note:'QA'},[os],user))
+ const r=apply(15,{...record,interval:30},[],user)
+ const done={id:r.id,step:'Registrar visita',note:'QA',date:'2028-02-01'}
+ assert.equal(apply(15,done,[r],user).date,'2028-03-02')
+ assert.throws(()=>apply(15,done,[r],user))
+})

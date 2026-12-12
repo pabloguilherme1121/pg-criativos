@@ -17,11 +17,12 @@ function factory(c){
  root.hidden=false
  const cfg=c.portfolio||{apps:[],brand:c.name.slice(0,70),color:'#153732',shared:false}
  const all=data.clients.flatMap(x=>x.portfolio?.apps||[])
- root.innerHTML='<details><summary>Fábrica 4.0 • '+cfg.apps.length+' produtos nesta empresa</summary><p id="overview"></p><form id="setup"><div class="row"><label>Marca do cliente<input required maxlength="70" id="brand"></label><label>Cor de destaque<input type="color" id="accent"></label></div><div id="subscriptions"></div><label><input type="checkbox" id="publishApps"> Exibir no link exclusivo deste cliente os produtos em demonstração, piloto ou ativos</label><p>O link permite visualizar as demonstrações. Notas, prazos e valores ficam no Estúdio. O status é um registro administrativo.</p><button>Salvar portfólio</button></form><div id="factoryActions"></div></details>'
+ root.innerHTML='<details><summary>Fábrica 5.0 • '+cfg.apps.length+' produtos nesta empresa</summary><p id="overview"></p><form id="setup"><div class="row"><label>Marca do cliente<input required maxlength="70" id="brand"></label><label>Cor de destaque<input type="color" id="accent"></label></div><div id="subscriptions"></div><label><input type="checkbox" id="publishApps"> Exibir no link exclusivo deste cliente os produtos em demonstração, piloto ou ativos</label><p>O link permite visualizar as demonstrações. Notas, prazos e valores ficam no Estúdio. O status é um registro administrativo.</p><button>Salvar portfólio</button></form><div id="factoryActions"></div></details>'
  $('overview').textContent='Carteira geral • '+all.filter(x=>x.stage==='Piloto').length+' pilotos • '+all.filter(x=>x.stage==='Ativo').length+' ativos • '+all.filter(x=>x.due&&x.due<=today()&&x.stage!=='Pausado').length+' prazos até hoje'
  $('brand').value=cfg.brand;$('accent').value=cfg.color;$('publishApps').checked=cfg.shared
+ accounts(root,c)
  returnsPanel(root,c)
- $('removeClient').disabled=!!cfg.apps.length||!!c.returns?.length
+ $('removeClient').disabled=!!c.hasWorkspace||!!cfg.apps.length||!!c.returns?.length
  const fields=products.map(([name,area],id)=>{
   const old=cfg.apps.find(x=>x.id===id)
   const row=element('div','')
@@ -68,7 +69,7 @@ function returnsPanel(root,c){
  const rows=(c.returns||[]).map(r=>({...r,last:r.events.at(-1)})).sort((a,b)=>a.last.day.localeCompare(b.last.day))
  const panel=element('details','')
  const late=r=>r.last.status==='Pendente'&&r.last.day<=today()
- panel.append(element('summary','APP-01 • '+rows.filter(late).length+' retornos para hoje ou em atraso'))
+ panel.append(element('summary','APP-01 interno • '+rows.filter(late).length+' retornos para hoje ou em atraso'))
  panel.append(element('p','Uso interno • registre apenas referências. Vendas informadas não entram no caixa.'))
  const list=element('div','')
  const filter=element('select','');filter.setAttribute('aria-label','Filtrar retornos')
@@ -99,4 +100,60 @@ function returnsPanel(root,c){
  if(available)panel.append(form())
  else panel.append(element('p','Histórico em consulta. Para registrar, marque o APP-01 como Piloto ou Ativo.'))
  panel.append(filter,list);filter.onchange=drawRows;drawRows();root.append(panel)
+}
+function accounts(root,c){
+ const panel=element('details','')
+ panel.id='accounts'
+ panel.innerHTML='<summary>Operadores e banco de dados • '+html(c.name)+'</summary><p>Selecione os aplicativos em Piloto ou Ativo na carteira. A chave individual dá acesso a todos os produtos operacionais habilitados desta empresa. Nunca use o link de demonstração para enviar uma chave.</p><a href="/operacao.html" target="_blank" rel="noopener">Abrir portal dos operadores ↗</a><form id="issue"><label>Nome do operador<input name="operator" required maxlength="60" autocomplete="off"></label><label>Permissão<select name="role"><option value="consulta">Somente consulta</option><option value="edicao">Consulta e edição</option></select></label><button>Gerar chave individual</button></form>'
+ root.append(panel)
+ const save=async(action,params)=>{
+  const response=await api(action,{client:c.id,revision:c.revision,...params})
+  const key=response.key;delete response.key
+  render(response,c.id);$('accounts').open=true
+  if(key){
+   const dlg=element('dialog','')
+   const text=element('textarea','');text.readOnly=true;text.value=key;text.rows=6;text.setAttribute('aria-label','Chave individual')
+   const close=element('button','Fechar e ocultar chave');close.onclick=()=>dlg.close()
+   dlg.onclose=()=>{text.value='';dlg.remove()}
+   dlg.append(element('h2','Chave de acesso individual'),element('p','Exibida uma vez. Guarde em local seguro e entregue diretamente ao operador. Se perdida, revogue e emita outra.'),text,close)
+   $('accounts').append(dlg);dlg.showModal();text.select()
+  }
+ }
+ $('issue').onsubmit=e=>{
+  e.preventDefault()
+  const f=e.target.elements
+  if(confirm('Criar acesso a '+c.name+' para '+f.operator.value+'?'))run(()=>save('issue',{name:f.operator.value,role:f.role.value}))
+ }
+ for(const u of c.operators||[]){
+  panel.append(button('Revogar • '+u.name+' ('+(u.role==='edicao'?'edição':'consulta')+')',async()=>{
+   if(confirm('Revogar o acesso de '+u.name+'?'))await save('revoke',{user:u.id})
+  }))
+ }
+ if(!c.hasWorkspace)return
+ const tools=element('div','')
+ panel.append(element('h3','Banco operacional • cinco aplicativos'),element('p','A cópia inclui os registros operacionais, sem chaves, CRM, mídias ou fichas antigas. Arquivo criptografado. A recuperação requer a empresa original e sua chave interna no Estúdio. Guarde em local protegido.'),tools)
+ const call=(action,extra)=>api(action,{client:c.id,...extra})
+ async function load(s){
+  s=s||await call('overview')
+  tools.replaceChildren(element('p',s.count+(s.count===1?' registro • versão ':' registros • versão ')+s.revision+' • '+(s.updated?new Date(s.updated).toLocaleString('pt-BR'):'Nenhuma gravação')))
+  tools.append(button('Baixar cópia criptografada',async()=>{
+   const d=await call('backup')
+   const a=document.createElement('a');a.download='PG-'+c.id.slice(0,8)+'-v'+d.revision+'.json'
+   a.href=URL.createObjectURL(new Blob([JSON.stringify(d.snapshot)],{type:'application/json'}))
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+  }))
+  async function restore(params){
+   if(!confirm('Substituir todos os registros operacionais de '+c.name+' na versão '+s.revision+'?'))return
+   const d=await call('recover',{revision:s.revision,...params})
+   await load(d);msg('Recuperação concluída. Atualize o portal dos operadores.')
+  }
+  if(s.previous)tools.append(button('Recuperar versão anterior',()=>restore({previous:true})))
+  const label=element('label','Restaurar arquivo desta empresa'),file=element('input','')
+  file.type='file';file.accept='.json';label.append(file)
+  tools.append(label,button('Restaurar arquivo selecionado',async()=>{
+   const f=file.files[0];if(!f||f.size>1000000)throw Error('Selecione uma cópia PG válida.')
+   await restore({snapshot:JSON.parse(await f.text())})
+  }))
+ }
+ panel.append(button('Consultar banco e recuperação',()=>load()))
 }

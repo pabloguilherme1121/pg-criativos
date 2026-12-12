@@ -1,0 +1,161 @@
+'use strict'
+const $=id=>document.getElementById(id)
+const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})
+const money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+const fmt=s=>s.split('-').reverse().join('/')
+let key='',state,selected,timer,busy=false,generation=0
+function add(parent,tag,text=''){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+function button(parent,title,handler){const el=add(parent,'button',title);el.type='button';el.onclick=handler;return el}
+function notice(text,error=false){$('msg').className=error?'error':'';$('msg').textContent=text}
+function logout(){
+ generation++;key='';state=null;selected=null;clearTimeout(timer)
+ $('gate').hidden=false;$('desk').hidden=true;$('login').reset()
+ for(const id of ['who','company','tabs','area'])$(id).replaceChildren()
+ notice('')
+}
+function idle(){clearTimeout(timer);if(key)timer=setTimeout(logout,1200000)}
+for(const e of ['keydown','pointerdown'])document.addEventListener(e,idle)
+window.addEventListener('pagehide',logout)
+$('exit').onclick=logout
+async function request(payload){
+ if(busy)return
+ busy=true
+ const epoch=generation
+ notice('Aguarde…')
+ try{
+  const r=await fetch('/api/studio',{method:'POST',cache:'no-store',redirect:'error',headers:{Authorization:'Operator '+key,'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  const response=await r.json()
+  if(epoch!==generation)return
+  if(!r.ok){
+   if(r.status===401||r.status===403||!state)logout()
+   notice(({401:'Chave inválida ou revogada.',403:'Acesso indisponível. Entre novamente.',409:'Registro repetido, horário ocupado ou versão alterada. Atualize e confira os dados.',413:'Limite de armazenamento alcançado. Consulte a administração.',400:'Confira os campos, datas e valores.'})[r.status]||'Serviço indisponível.',true)
+   return
+  }
+  state=response;idle();render()
+  notice(payload.action==='record'?'Registro salvo • versão '+state.revision:'')
+ }catch{if(epoch===generation)notice('Falha na conexão. Atualize para confirmar a última operação.',true)}
+ finally{busy=false}
+}
+const refresh=()=>request({action:'workspace'})
+$('refresh').onclick=refresh
+$('login').onsubmit=e=>{e.preventDefault();if(busy)return;key=$('secret').value.trim();$('secret').value='';refresh()}
+function field(form,name,label,type='text',value='',max=100){
+ const l=add(form,'label',label),el=add(l,'input')
+ el.name=name;el.type=type;el.required=true;el.value=value;el.maxLength=max
+ if(type==='date'){el.min='2000-01-01';el.max='2099-12-31'}
+ if(type==='number'){el.min='1';el.step='1'}
+ return el
+}
+function cash(f,key,title,value='',min='0.01'){
+ const e=field(f,key,title,'number',value);e.step='0.01';e.min=min;e.max='999999.99';return e
+}
+const cents=v=>Math.round(Number(v)*100)
+function dateField(f,label='Data',d=today()){return field(f,'date',label,'date',d)}
+function appointment(f,r){
+ field(f,'worker','Profissional','text',r?.worker)
+ field(f,'time','Início • Brasília','time',r?.time||'09:00')
+ const minutes=field(f,'duration','Duração em minutos','number',r?.duration||60);minutes.max=720
+}
+function lines(f){
+ const list=add(f,'div')
+ const total=add(f,'h3')
+ function update(){
+  const sub=[...list.children].reduce((s,x)=>s+cents(x.querySelector('[name=price]').value)*Number(x.querySelector('[name=qty]').value),0)
+  total.textContent='Total • '+money(sub-cents(f.elements.discount.value)+cents(f.elements.extra.value))
+ }
+ function append(){
+  if(list.children.length>=30)return
+  const group=add(list,'fieldset')
+  field(group,'item','Item')
+  field(group,'qty','Quantidade','number',1).max=999
+  cash(group,'price','Preço unitário (R$)')
+  button(group,'Remover item',()=>{if(list.children.length>1){group.remove();update()}})
+ }
+ button(f,'+ Adicionar item',append)
+ cash(f,'discount','Desconto (R$)','0','0');cash(f,'extra','Acréscimo (R$)','0','0')
+ append();update();f.oninput=update
+}
+function submit(form,title,id){
+ add(form,'button',title).type='submit'
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const data=Object.fromEntries(new FormData(form))
+  if(id)data.id=id
+  for(const k of ['interval','duration'])if(k in data)data[k]=Number(data[k])
+  for(const k of ['total','extra','discount'])if(k in data)data[k]=cents(data[k])
+  if(selected===6&&!id)data.lines=[...form.querySelectorAll('fieldset')].map(g=>({name:g.elements.namedItem('item').value,qty:Number(g.elements.qty.value),price:cents(g.elements.price.value)}))
+  request({action:'record',app:selected,revision:state.revision,data})
+ }
+}
+function entry(parent){
+ const el=add(parent,'section');el.id='entry'
+ add(el,'h2',({3:'Novo retorno',6:'Novo orçamento',4:'Novo horário',8:'Abrir ordem',15:'Programar visita'})[selected])
+ const f=add(el,'form')
+ field(f,'ref','Referência única','text','',60)
+ field(f,'description',({3:'Orçamento e próximo passo',6:'Descrição da proposta',4:'Serviço',8:'Equipamento e problema',15:'Equipamento e local'})[selected],'text','',180)
+ if(selected===3)field(f,'owner','Responsável')
+ dateField(f,({3:'Retornar em',6:'Validade',4:'Dia do atendimento',8:'Previsão de entrega',15:'Próxima visita'})[selected])
+ if(selected===4)appointment(f)
+ if(selected===6)lines(f)
+ if(selected===15)field(f,'interval','Intervalo em dias','number',30).max=365
+ submit(f,'Salvar registro')
+}
+function action(box,r){
+ const el=add(box,'details');add(el,'summary','Atualizar atendimento')
+ const f=add(el,'form'),select=add(add(f,'label','Próxima ação'),'select');select.name='step'
+ for(const s of r.actions)select.add(new Option(s,s))
+ const extra=add(f,'div')
+ select.onchange=()=>{
+  extra.replaceChildren()
+  if(['Retornar','Remarcar','Registrar visita'].includes(select.value))dateField(extra,select.value==='Registrar visita'?'Visita realizada em':'Nova data')
+  if(select.value==='Remarcar')appointment(extra,r)
+  if(select.value==='Orçada')cash(extra,'total','Valor do orçamento (R$)')
+ }
+ select.onchange()
+ field(f,'note','Observação ou referência de confirmação','text','',180)
+ submit(f,'Registrar etapa',r.id)
+}
+function card(parent,r){
+ const box=add(parent,'article')
+ add(box,'small',r.status+' • '+fmt(r.date)+(r.time?' às '+r.time:''))
+ add(box,'h3',r.ref);add(box,'p',r.description)
+ if(r.owner)add(box,'p','Responsável • '+r.owner)
+ if(r.worker)add(box,'p',r.worker+' • '+r.duration+' min')
+ if(r.interval)add(box,'p','Intervalo de '+r.interval+' dias')
+ if(r.lines){
+  for(const line of r.lines)add(box,'p',line.qty+' × '+line.name+' • '+money(line.price)+' = '+money(line.qty*line.price))
+  add(box,'p','Desconto '+money(r.discount)+' • Acréscimo '+money(r.extra))
+ }
+ if(r.total)add(box,'h3','Total • '+money(r.total))
+ const history=add(box,'details');add(history,'summary','Histórico ('+r.history.length+')')
+ for(const h of r.history)add(history,'p',new Date(h.at).toLocaleString('pt-BR')+' • '+h.by+' • '+h.step+' • '+h.note+' • '+fmt(h.done||h.date)+(h.time?' '+h.time:''))
+ button(box,'Imprimir ficha',()=>{box.classList.add('printing');try{window.print()}finally{box.classList.remove('printing')}})
+ if(r.actions.length&&state.role==='edicao')action(box,r)
+}
+function render(){
+ $('gate').hidden=true;$('desk').hidden=false
+ $('desk').style.setProperty('--brand',state.color||'#153732')
+ $('company').textContent=state.brand
+ $('who').textContent=state.operator+' / '+(state.role==='edicao'?'Edição':'Consulta')+' • v'+state.revision
+ $('tabs').replaceChildren();$('area').replaceChildren()
+ if(!state.apps.includes(selected))selected=state.apps[0]
+ if(selected===undefined){add($('area'),'p','Nenhum aplicativo em Piloto ou Ativo. Consulte o administrador.');return}
+ for(const id of state.apps)button($('tabs'),products[id][0],()=>{if(!busy){selected=id;notice('');render()}}).setAttribute('aria-pressed',id===selected)
+ add($('area'),'h2',products[selected][0])
+ const grid=add($('area'),'div');grid.className='grid'
+ if(state.role==='edicao')entry(grid)
+ const section=add(grid,'section');section.id='records'
+ const rows=state.rows.filter(x=>x.app===selected).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))
+ const overdue=x=>x.date<=today()&&x.actions.length
+ add(section,'h2',rows.length+(rows.length===1?' registro • ':' registros • ')+rows.filter(overdue).length+' para hoje ou em atraso')
+ const q=field(section,'q','Buscar referência ou descrição','search');q.required=false
+ const menu=add(add(section,'label','Mostrar'),'select')
+ for(const t of ['Todos','Hoje e atrasados','Em aberto','Encerrados'])menu.add(new Option(t,t))
+ const out=add(section,'div')
+ function draw(){
+  out.replaceChildren()
+  for(const r of rows)if([true,overdue(r),r.actions.length,!r.actions.length][menu.selectedIndex]&&[r.ref,r.description,r.worker,r.owner].join(' ').toLowerCase().includes(q.value.toLowerCase()))card(out,r)
+  if(!out.childElementCount)add(out,'p','Nenhum registro neste filtro.')
+ }
+ q.oninput=menu.onchange=draw;draw()
+}

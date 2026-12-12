@@ -1,0 +1,86 @@
+const assert=require('node:assert/strict'),fs=require('fs'),{chromium}=require('playwright'),path=require('path'),blob=require('@vercel/blob')
+process.env.PG_ADMIN_SHA256='0'.repeat(64);process.env.BLOB_READ_WRITE_TOKEN='test-only'
+let db={clients:[{id:'a'.repeat(32),name:'Cliente fictício',enabled:false,rev:'0'}],items:[{id:'v1',name:'Cartaz',status:'aprovados',client:'a'.repeat(32),round:1,size:12,type:'image/png'}]}
+db.clients[0].portfolio={brand:'Empresa de teste',color:'#137344',apps:[3,4,6,8,15].map(id=>({id,stage:'Piloto'}))}
+const files=new Map()
+blob.get=async k=>{
+ const v=k==='pg/v1/catalog.json'?db:files.get(k)
+ return !v?null:{statusCode:200,stream:new Response(JSON.stringify(v)).body,blob:{etag:'test'}}
+}
+blob.put=async(k,s)=>{if(k==='pg/v1/catalog.json')db=JSON.parse(s);else files.set(k,JSON.parse(s))}
+const handler=require('./lib/studio.cjs')
+;(async()=>{
+const b=await chromium.launch();try{
+const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:360,height:810}})
+await ctx.route('**/*',async r=>{
+ const u=new URL(r.request().url());if(u.host!=='studio.invalid')return r.abort()
+ if(u.pathname==='/api/studio'){
+  let status=200,data
+  await handler({method:'POST',headers:r.request().headers(),body:r.request().postDataJSON()},{setHeader(){},status(i){status=i;return this},json(j){data=j}})
+  return r.fulfill({status,json:data})
+ }
+ let f=path.resolve('public','.'+u.pathname);if(!f.startsWith(path.resolve('public')+path.sep)||!fs.existsSync(f))return r.abort()
+ return r.fulfill({path:f})
+})
+let p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());ctx.setDefaultTimeout(4000)
+await p.goto('https://studio.invalid/studio.html');await p.waitForFunction(()=>document.querySelector('#key').value.length===64)
+db.session={hash:await p.inputValue('#key'),until:Date.now()+60000}
+await p.click('#login .btn');await p.waitForSelector('#perfil',{state:'attached'})
+await p.click('#accounts summary')
+await p.fill('#issue input','Operador QA');await p.selectOption('#issue select','edicao');await p.click('#issue button')
+const key=await p.inputValue('#accounts dialog textarea')
+assert.equal(key.length,130)
+await p.click('#accounts dialog button')
+assert(!JSON.stringify(await p.evaluate(()=>data)).includes(key))
+const q=await ctx.newPage();q.on('pageerror',e=>errors.push(e.message))
+const click=s=>q.click(s),field=(k,v)=>q.fill('#entry [name='+k+']',String(v))
+async function login(){
+ await q.goto('https://studio.invalid/operacao.html')
+ await q.fill('#secret',key);await click('#login button')
+ await q.waitForSelector('#entry')
+}
+await login()
+let version=0
+const wait=async()=>{version++;await q.waitForFunction(v=>document.getElementById('who').textContent.endsWith('v'+v),version)}
+for(const [i,steps] of [['Retornar','Venda informada'],['Aceita'],['Confirmado','Concluído'],['Orçada','Autorizada','Em execução','Concluída','Entregue'],['Registrar visita']].entries()){
+ await q.locator('#tabs button').nth(i).click()
+ await field('ref','REF-'+i);await field('description','Serviço de teste')
+ if(i===0)await field('owner','Equipe A')
+ if(i===1){await field('item','Mão de obra');await field('price','12.35');await field('qty',3)}
+ if(i===2)await field('worker','Equipe B')
+ await click('#entry button[type=submit]');await wait().catch(async e=>{console.log(errors,await q.innerText('#msg'),await q.locator('input:invalid').evaluateAll(es=>es.map(x=>x.name)));throw e})
+ if(i===1)assert.match(await q.innerText('article'),/37,05/)
+ for(const step of steps){
+  await q.locator('article details').last().locator('summary').click()
+  await q.selectOption('article form select',{label:step})
+  await q.fill('article [name=note]','Anotação de teste')
+  if(step==='Orçada')await q.fill('article [name=total]','199.90')
+  await click('article form button');await wait()
+ }
+ for(const width of [360,1280]){
+  await q.setViewportSize({width,height:840})
+  assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  if(process.env.PG_SHOTS)await q.screenshot({path:process.env.PG_SHOTS+'/op-'+i+'-'+width+'.jpg',quality:85})
+ }
+ await q.setViewportSize({width:360,height:810})
+ console.log('OK',i,steps.join(' → '),'360 e 1280')
+}
+await click('#exit');await login()
+assert.match(await q.innerText('article'),/Venda informada/)
+assert.equal([...files.values()][0].revision,version)
+assert(!JSON.stringify([...files.values()]).includes('Anotação'))
+await p.getByText('Consultar banco e recuperação').click()
+await p.getByText(/5 registros • versão/).waitFor()
+const download=p.waitForEvent('download')
+await p.getByText('Baixar cópia criptografada').click()
+const backup=await (await download).path()
+await p.getByText('Recuperar versão anterior').click()
+await p.getByText('Recuperação concluída.',{exact:false}).waitFor()
+await p.setInputFiles('#accounts input[type=file]',backup)
+await p.getByText('Restaurar arquivo selecionado').click()
+await p.getByText('5 registros • versão '+(version+2),{exact:false}).waitFor()
+await p.getByText(/Revogar • Operador QA/).click()
+await p.waitForFunction(()=>data.clients[0].operators.length===0)
+await click('#refresh');await q.waitForSelector('#gate');assert.deepEqual(errors,[])
+console.log('OK novo login, persistência, cópia, duas recuperações e revogação. SQLite real e Blob simulado.')
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1})
