@@ -76,3 +76,4 @@ function route(){
  if(h==='trabalhos')$('trabalhos').scrollIntoView();else window.scrollTo(0,0)
 }
 gallery();window.onhashchange=route;route()
+
