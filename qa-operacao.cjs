@@ -27,7 +27,7 @@ await p.goto('https://studio.invalid/studio.html');await p.waitForFunction(()=>d
 db.session={hash:await p.inputValue('#key'),until:Date.now()+60000}
 await p.click('#login .btn');await p.waitForSelector('#perfil',{state:'attached'})
 await p.click('#accounts summary')
-await p.fill('#issue [name=operator]','Operador QA');await p.selectOption('#issue select','edicao');for(const el of await p.locator('#issue [type=checkbox]').all())await el.check();await p.click('#issue button')
+await p.fill('#issue [name=operator]','Operador QA');await p.selectOption('#issue [name=role]','edicao');for(const el of await p.locator('#issue [type=checkbox]').all())await el.check();await p.click('#issue button')
 const key=await p.inputValue('#accounts dialog textarea')
 assert.equal(key.length,130)
 await p.click('#accounts dialog button')
@@ -77,6 +77,26 @@ await q.fill('[name=find]','REF-0')
 assert.equal(await q.locator('#daily details button').count(),1)
 await q.locator('#daily details button').click()
 assert.match(await q.innerText('article'),/Venda informada/)
+await q.click('#tools summary')
+assert.equal(await q.locator('.chart progress').count(),18)
+await q.click('#tools details details:last-of-type summary')
+await q.waitForSelector('#tools li')
+assert(await q.locator('#tools li').count()>=18)
+for(const text of ['Central PG • JSON','Excel • CSV']){
+ const got=q.waitForEvent('download')
+ await q.getByText(text,{exact:true}).click()
+ const file=fs.readFileSync(await (await got).path(),'utf8')
+ if(text.startsWith('Central')){
+  assert.equal(JSON.parse(file).indicadores.length,18)
+  if(process.env.PG_SHOTS)fs.writeFileSync(process.env.PG_SHOTS+'/indicadores.json',file)
+ }
+ else assert(file.includes('Venda informada'))
+}
+await q.evaluate(()=>{window.print=()=>window.reportRows=document.querySelectorAll('#print8 tr').length})
+await q.getByText('Imprimir ou salvar PDF').click()
+assert.equal(await q.evaluate(()=>window.reportRows),19)
+assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+await q.click('#tools summary')
 if(process.env.PG_SHOTS){
  await q.setViewportSize({width:1280,height:960})
  await q.evaluate(()=>window.scrollTo(0,0))

@@ -127,3 +127,15 @@ test('permissões específicas, profissional pausado e conflito entre produtos',
  manage(co,{action:'staff',revision:3,name:'Ana',enabled:false})
  await assert.rejects(save(9,1,'Ana'),e=>e.code===400)
 })
+test('acesso separado para cadastrar e atualizar com restrição de consulta',async()=>{
+ const co=company('8')
+ manage(co,{action:'issue',revision:0,name:'Joana',role:'edicao',apps:[3,4],rights:{3:'create',4:'read'}})
+ const u=co.operators[0]
+ const save=(data,revision=0)=>workspace(co,u,{action:'record',app:3,data,revision})
+ const id=(await save(record)).rows[0].id
+ await assert.rejects(save({id,step:'Retornar'},1),e=>e.code===403)
+ await assert.rejects(workspace(co,u,{action:'record',app:4,data:record,revision:1}),e=>e.code===403)
+ manage(co,{action:'permissions',revision:1,user:u.id,role:'edicao',apps:[3],rights:{3:'update'}})
+ await assert.rejects(save({...record,ref:'P2'},1),e=>e.code===403)
+ assert.throws(()=>manage(co,{action:'permissions',revision:2,user:u.id,role:'edicao',apps:[3]}))
+})

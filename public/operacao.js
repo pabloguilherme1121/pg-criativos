@@ -6,11 +6,15 @@ const fmt=s=>s.split('-').reverse().join('/')
 let key='',state,selected,timer,busy=false,generation=0
 function add(parent,tag,text=''){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
 function button(parent,title,handler){const el=add(parent,'button',title);el.type='button';el.onclick=handler;return el}
-function notice(text,error=false){$('msg').className=error?'error':'';$('msg').textContent=text}
+let hideToast
+function notice(text,error=false){
+ clearTimeout(hideToast)
+ if(text.startsWith('Registro salvo'))hideToast=setTimeout(()=>$('msg').textContent='',3400)
+ $('msg').className=error?'error':'';$('msg').textContent=text}
 function logout(){
  generation++;key='';state=null;selected=null;clearTimeout(timer)
  $('gate').hidden=false;$('desk').hidden=true;$('login').reset()
- for(const id of ['who','company','tabs','area','daily'])$(id).replaceChildren()
+ for(const id of ['who','company','tabs','area','daily','tools'])$(id).replaceChildren()
  notice('')
 }
 function idle(){clearTimeout(timer);if(key)timer=setTimeout(logout,1200000)}
@@ -160,22 +164,24 @@ function card(parent,r){
  const history=add(box,'details');add(history,'summary','Histórico ('+r.history.length+')')
  for(const h of r.history)add(history,'p',new Date(h.at).toLocaleString('pt-BR')+' • '+h.by+' • '+h.step+' • '+h.note+' • '+fmt(h.done||h.date)+(h.time?' '+h.time:''))
  button(box,'Imprimir ficha',()=>{box.classList.add('printing');try{window.print()}finally{box.classList.remove('printing')}})
- if(r.actions.length&&state.role==='edicao')action(box,r)
+ if(r.actions.length&&can('update'))action(box,r)
 }
 function render(){
  $('gate').hidden=true;$('desk').hidden=false
  $('desk').style.setProperty('--brand',state.color||'#153732')
  $('company').textContent=state.brand
+ if(state.logo){const img=document.createElement('img');img.src=state.logo;img.alt='';img.width=40;$('company').prepend(img,' ')}
  $('who').textContent=state.operator+' / '+(state.role==='edicao'?'Edição':'Consulta')+' • v'+state.revision
- dashboard();$('tabs').replaceChildren();$('area').replaceChildren()
+ $('tools').replaceChildren();dashboard();$('tabs').replaceChildren();$('area').replaceChildren()
  if(!state.apps.includes(selected))selected=state.apps[0]
  if(selected===undefined){add($('area'),'p','Nenhum aplicativo em Piloto ou Ativo. Consulte o administrador.');return}
+ tools()
  for(const id of state.apps)button($('tabs'),products[id][0],()=>{if(!busy){selected=id;notice('');render()}}).setAttribute('aria-pressed',id===selected)
  const active=$('tabs').querySelector('[aria-pressed=true]')
  $('tabs').scrollLeft=Math.max(0,active.offsetLeft-$('tabs').offsetLeft-12)
  add($('area'),'h2',products[selected][0]);add($('area'),'p',products[selected][1]+' • '+new Date().toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}))
  const grid=add($('area'),'div');grid.className='grid'
- if(state.role==='edicao')entry(grid)
+ if(can('create'))entry(grid)
  const section=add(grid,'section');section.id='records'
  const rows=state.rows.filter(x=>x.app===selected).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))
  const overdue=x=>x.date<=today()&&pending(x)
@@ -236,3 +242,86 @@ function dashboard(){
  }
  search.oninput=draw;draw()
 }
+function can(action){
+ return state.role==='edicao'&&(!state.rights||['both',action].includes(state.rights[selected]))
+}
+function downloadReport(name,data,type){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function tools(){
+ const host=$('tools'),panel=add(host,'details')
+ const now=today(),rows=state.rows,open=rows.filter(pending),late=open.filter(x=>x.date<now)
+ const metrics=state.apps.map(id=>({app:products[id][0],total:rows.filter(r=>r.app===id).length,abertos:open.filter(r=>r.app===id).length,atrasos:late.filter(r=>r.app===id).length}))
+ add(panel,'summary','Indicadores, histórico e relatórios')
+ const chart=add(panel,'div');chart.className='chart'
+ for(const m of metrics){
+  const line=add(chart,'div')
+  add(line,'span',m.app)
+  const bar=add(line,'progress');bar.max=Math.max(1,...metrics.map(x=>x.total));bar.value=m.total
+  bar.setAttribute('aria-label',m.app+' • registros')
+  add(line,'b',String(m.total))
+ }
+ add(panel,'p','Registros por aplicativo • somente os produtos do seu acesso')
+ const opts=add(panel,'div');opts.className='actions8'
+ const report=[['Aplicativo','Referência','Data','Situação','Profissional','Descrição'],...rows.map(r=>[products[r.app][0],r.ref,r.date,r.status,r.worker||'',r.description])]
+ button(opts,'Excel • CSV',()=>{
+  const cell=x=>'"'+String(x??'').replace(/^[\s]*[=+@-]/,v=>"'"+v).replaceAll('"','""')+'"'
+  downloadReport('registros-'+now+'.csv','\uFEFF'+report.map(line=>line.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8')
+ })
+ button(opts,'Imprimir ou salvar PDF',()=>{
+  const doc=add(document.body,'section');doc.id='print8'
+  add(doc,'h1',state.brand);add(doc,'p',fmt(now)+' • '+rows.length+' registros • '+late.length+' atrasados')
+  const table=add(doc,'table')
+  for(const [i,line] of report.entries()){
+   const tr=add(table,'tr');for(const x of line)add(tr,i?'td':'th',x)
+  }
+  try{window.print()}finally{doc.remove()}
+ })
+ button(opts,'Central PG • JSON',()=>downloadReport('central-pg-'+now+'.json',JSON.stringify({schema:'pg.operacao.v1',dia:now,versao:state.revision,indicadores:metrics},null,2),'application/json'))
+ const reminder=late.length+' em atraso e '+open.filter(r=>r.date===now).length+' para hoje.'
+ button(opts,'Lembrete local',async()=>{
+  if(!('Notification' in window)||!navigator.serviceWorker?.controller)return notice('Ative o aplicativo em navegador compatível e recarregue.',true)
+  try{
+   if(await Notification.requestPermission()!=='granted')return notice('Notificações desativadas.')
+   await (await navigator.serviceWorker.ready).showNotification('PG • Agenda',{body:reminder,tag:'pg-dia'})
+  }catch{notice('Notificação indisponível.',true)}
+ })
+ const wa=add(opts,'a','Revisar no WhatsApp ↗')
+ wa.href='https://wa.me/?text='+encodeURIComponent('Olá! Podemos confirmar os próximos passos do atendimento?')
+ wa.target='_blank';wa.rel='noopener noreferrer'
+ const helper=add(panel,'details');add(helper,'summary','Planejar o dia • resumo para IA')
+ add(helper,'p',reminder+' Priorize '+(metrics.filter(m=>m.abertos).sort((a,b)=>b.atrasos-a.atrasos||b.abertos-a.abertos)[0]?.app||'a revisão dos próximos prazos')+'.')
+ const brief=add(helper,'textarea');brief.readOnly=true;brief.rows=5
+ brief.value='Organize três prioridades para hoje. Use apenas estas contagens, sem presumir vendas. '+JSON.stringify(metrics)
+ brief.setAttribute('aria-label','Resumo para copiar')
+ button(helper,'Selecionar texto para copiar',()=>brief.select())
+ if(window.LanguageModel)button(helper,'Analisar com IA local',async()=>{
+  let session
+  const answer=add(helper,'p','Verificando modelo local…')
+  try{
+   if(await window.LanguageModel.availability()!=='available')throw Error()
+   session=await window.LanguageModel.create()
+   answer.textContent=await session.prompt(brief.value)
+  }catch{answer.textContent='Modelo local indisponível. Use o resumo acima.'}finally{session?.destroy()}
+ })
+ const history=add(panel,'details');add(history,'summary','Atividade da equipe')
+ const filter=add(history,'input');filter.placeholder='Funcionário ou referência';filter.setAttribute('aria-label',filter.placeholder)
+ const log=add(history,'ol')
+ const events=rows.flatMap(r=>r.history.map(h=>[h.at,h.by,products[r.app][0],r.ref,h.step])).sort((a,b)=>b[0].localeCompare(a[0]))
+ filter.oninput=()=>{
+  log.replaceChildren()
+  for(const [at,...parts] of events)if(parts.join(' ').toLowerCase().includes(filter.value.toLowerCase()))add(log,'li',new Date(at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' • '+parts.join(' · '))
+ }
+ history.ontoggle=()=>{if(history.open)filter.oninput()}
+ const jump=add(host,'select');jump.setAttribute('aria-label','Ir ao aplicativo')
+ for(const id of state.apps)jump.add(new Option(products[id][0],id))
+ jump.value=selected
+ jump.onchange=()=>{if(!busy){selected=Number(jump.value);render();$('area').scrollIntoView()}}
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
+window.addEventListener('beforeinstallprompt',e=>{
+ e.preventDefault()
+ const install=button($('gate'),'Instalar PG Empresa',()=>{e.prompt();install.remove()})
+})

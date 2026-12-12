@@ -27,3 +27,30 @@ article small{background:#e0efdc;color:#244e42;font-size:13px}
 }
 @media print{#daily{display:none}}
  article img{display:block;max-width:100%}#tabs{max-height:14rem;overflow:auto}article a{display:inline-block;padding:12px 0}
+@media screen{
+body{background:#f2f6f5;color:#123938}
+#desk{border-radius:16px 16px 0 0;padding-top:6px}
+#desk .bar{padding:0 12px}
+#desk .bar h1{letter-spacing:-.04em;font-size:clamp(26px,4vw,40px)}
+#tools>select{display:none}
+#tools details{padding:14px;background:white;border:1px solid #ccdfd9;border-radius:14px;margin:10px 0}
+#tools summary{cursor:pointer;font-weight:700}
+#tools textarea,#tools input,#tools select{width:100%;max-width:100%;box-sizing:border-box}
+#tools ol{max-height:22rem;overflow:auto;overflow-wrap:anywhere}
+#tools li{padding:8px;border-bottom:1px solid #dae7e3}
+.chart{display:grid;gap:10px 24px;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));margin-top:20px}
+.chart>div{display:grid;align-items:center;grid-template-columns:1.6fr 1fr 36px;gap:6px;font-size:14px}
+.chart progress{accent-color:#167369;width:100%;height:14px}
+.actions8{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.actions8 button,.actions8 a{width:auto;font-size:14px;padding:12px}
+.actions8 a{color:#075c54}
+#tabs button{border-radius:10px;min-height:44px}
+#tabs button[aria-pressed=true]{background:#103c38;box-shadow:inset 0 -4px #63e5ba}
+.stats button,article,#entry{box-shadow:0 4px 16px #1b403609;border:1px solid #d3e2de}
+.stats button:first-child strong{color:#a23522}
+.stats button[aria-pressed=true] strong{color:inherit}
+#area>h2{letter-spacing:-.03em;margin-bottom:4px}
+:focus-visible{outline:3px solid #b96a00;outline-offset:3px}
+@media(max-width:700px){#tools>select{display:block;width:100%;padding:12px;border-radius:12px;background:white;font-weight:700}.actions8>*{flex:1 1 120px}}
+}
+@media print{#tools,body:has(#print8)>main{display:none!important}#print8 table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:10pt}#print8 td,#print8 th{padding:6px;border:1px solid #bbb;overflow-wrap:anywhere;text-align:left}#print8 tr{break-inside:avoid}}

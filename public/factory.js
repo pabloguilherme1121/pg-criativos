@@ -17,28 +17,47 @@ function factory(c){
  root.hidden=false
  const cfg=c.portfolio||{apps:[],brand:c.name.slice(0,70),color:'#153732',shared:false}
  const all=data.clients.flatMap(x=>x.portfolio?.apps||[])
- root.innerHTML='<details><summary>Fábrica 7.0 • '+cfg.apps.length+' produtos nesta empresa</summary><p id="overview"></p><form id="setup"><div class="row"><label>Marca do cliente<input required maxlength="70" id="brand"></label><label>Cor de destaque<input type="color" id="accent"></label></div><div id="subscriptions"></div><label><input type="checkbox" id="publishApps"> Exibir no link exclusivo deste cliente os produtos em demonstração, piloto ou ativos</label><p>O link permite visualizar as demonstrações. Notas, prazos e valores ficam no Estúdio. O status é um registro administrativo.</p><button>Salvar portfólio</button></form><div id="factoryActions"></div></details>'
+ root.innerHTML='<details><summary>Fábrica 8.0 • '+cfg.apps.length+' produtos nesta empresa</summary><p id="overview"></p><form id="setup"><div class="row"><label>Marca do cliente<input required maxlength="70" id="brand"></label><label>Cor de destaque<input type="color" id="accent"></label></div><label>Logo do portal • PNG ou JPG<input id="logo8" type="file" accept="image/png,image/jpeg"></label><img id="preview8" alt="Logo da empresa" width="64" hidden><button type="button" id="clear8">Remover logo</button><div id="subscriptions"></div><label><input type="checkbox" id="publishApps"> Exibir no link exclusivo deste cliente os produtos em demonstração, piloto ou ativos</label><p>O link permite visualizar as demonstrações. Notas, prazos e valores ficam no Estúdio. O status é um registro administrativo.</p><button>Salvar portfólio</button></form><div id="factoryActions"></div></details>'
  $('overview').textContent='Carteira geral • '+all.filter(x=>x.stage==='Piloto').length+' pilotos • '+all.filter(x=>x.stage==='Ativo').length+' ativos • '+all.filter(x=>x.due&&x.due<=today()&&x.stage!=='Pausado').length+' prazos até hoje'
  $('brand').value=cfg.brand;$('accent').value=cfg.color;$('publishApps').checked=cfg.shared
+ let logo=cfg.logo||''
+ const preview=()=>{$('preview8').hidden=!logo;if(logo)$('preview8').src=logo}
+ preview()
+ $('clear8').onclick=()=>{logo='';$('logo8').value='';preview()}
+ $('logo8').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return
+  const submit=$('setup').querySelector('button:not([type])');submit.disabled=true
+  try{
+   if(f.size>3000000||!['image/png','image/jpeg'].includes(f.type))throw Error()
+   const img=await createImageBitmap(f),canvas=document.createElement('canvas')
+   canvas.width=canvas.height=40
+   const s=40/Math.max(img.width,img.height)
+   canvas.getContext('2d').drawImage(img,(40-img.width*s)/2,(40-img.height*s)/2,img.width*s,img.height*s)
+   img.close();logo=canvas.toDataURL();preview()
+  }catch{msg('Selecione PNG ou JPG de até 3 MB.')}finally{submit.disabled=false}
+ }
+ const active=cfg.apps.filter(a=>a.stage==='Ativo')
+ $('overview').textContent+=' • Mensalidades ativas desta empresa '+(active.reduce((sum,a)=>sum+(a.monthly||0),0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+' (previsto)'
+ for(const a of active.filter(a=>a.due).sort((a,b)=>a.due.localeCompare(b.due))) $('overview').append(element('p',products[a.id][0]+' • '+a.due.split('-').reverse().join('/')+(a.due<=today()?' • revisar vencimento':'')))
  accounts(root,c)
  returnsPanel(root,c)
  $('removeClient').disabled=!!c.hasWorkspace||!!cfg.apps.length||!!c.returns?.length
  const fields=products.map(([name,area],id)=>{
   const old=cfg.apps.find(x=>x.id===id)
   const row=element('div','')
-  row.innerHTML='<label><input type="checkbox"> '+html(name)+' • '+html(area)+'</label><div hidden><label>Etapa<select>'+options(['Prospecção','Demonstração','Piloto','Ativo','Pausado'])+'</select></label><label>Próximo prazo<input type="date" min="2000-01-01" max="2099-12-31"></label><label>Nota interna<input maxlength="180"></label></div>'
-  const [box,stage,due,note]=row.querySelectorAll('input,select')
+  row.innerHTML='<label><input type="checkbox"> '+html(name)+' • '+html(area)+'</label><div hidden><label>Etapa<select>'+options(['Prospecção','Demonstração','Piloto','Ativo','Pausado'])+'</select></label><label>Vencimento ou próximo prazo<input type="date" min="2000-01-01" max="2099-12-31"></label><label>Nota interna<input maxlength="180"></label><label>Mensalidade prevista (R$)<input type="number" min="0" max="999999.99" step="0.01"></label></div>'
+  const [box,stage,due,note,fee]=row.querySelectorAll('input,select')
   box.checked=!!old;box.onchange=()=>row.lastElementChild.hidden=!box.checked;box.onchange()
-  if(old){stage.value=old.stage;due.value=old.due;note.value=old.note}
+  if(old){stage.value=old.stage;due.value=old.due;note.value=old.note;fee.value=old.monthly==null?"":old.monthly/100}
   $('subscriptions').append(row)
-  return ()=>box.checked?{id,stage:stage.value,due:due.value,note:note.value}:null
+  return ()=>box.checked?{id,stage:stage.value,due:due.value,note:note.value,monthly:fee.value?Math.round(Number(fee.value)*100):undefined}:null
  })
  const selection=()=>fields.map(f=>f()).filter(Boolean)
  $('setup').onsubmit=e=>{
   e.preventDefault()
   if($('publishApps').checked&&!confirm('Exibir as demonstrações selecionadas a quem tiver o link desta empresa?'))return
   run(async()=>{
-   render(await api('portfolio',{client:c.id,revision:c.revision,apps:selection(),brand:$('brand').value,color:$('accent').value,shared:$('publishApps').checked}),c.id)
+   render(await api('portfolio',{client:c.id,revision:c.revision,apps:selection(),logo,brand:$('brand').value,color:$('accent').value,shared:$('publishApps').checked}),c.id)
    msg('Portfólio atualizado.')
   })
  }
@@ -119,16 +138,24 @@ function accounts(root,c){
    $('accounts').append(dlg);dlg.showModal();text.select()
   }
  }
- function permissions(parent,selected){
-  const group=element('fieldset','');group.append(element('legend','Aplicativos permitidos'))
+ function permissions(parent,selected,rights){
+  const group=element('fieldset','');group.append(element('legend','Aplicativos permitidos • Consulta bloqueia todas as alterações'))
   const checks=[]
   for(const x of c.portfolio?.apps||[]){
    if(!['Ativo','Piloto'].includes(x.stage))continue
    const box=element('input','');box.type='checkbox';box.value=x.id;box.checked=selected.includes(x.id)
    const l=element('label','');l.append(box,' '+products[x.id][0]);group.append(l);checks.push(box)
+   const mode=element('select','');box.mode=mode
+   mode.setAttribute('aria-label','Ações em '+products[x.id][0])
+   for(const [v,t] of Object.entries({both:'Cadastrar e atualizar',read:'Só consultar',create:'Só cadastrar',update:'Só atualizar'}))mode.add(new Option(t,v))
+   mode.value=rights?.[x.id]||'both'
+   mode.hidden=!box.checked;box.onchange=()=>mode.hidden=!box.checked
+   group.append(mode)
   }
   parent.append(group)
-  return ()=>checks.filter(b=>b.checked).map(b=>Number(b.value))
+  const list=()=>checks.filter(b=>b.checked).map(b=>Number(b.value))
+  list.rights=()=>Object.fromEntries(checks.filter(b=>b.checked).map(b=>[b.value,b.mode.value]))
+  return list
  }
  const selected=permissions($('issue'),[])
  $('issue').append($('issue').querySelector('button'))
@@ -136,13 +163,13 @@ function accounts(root,c){
   e.preventDefault()
   const f=e.target.elements
   if(!selected().length){msg('Selecione aplicativos em Piloto ou Ativo.');return}
-  if(confirm('Criar acesso a '+c.name+' para '+f.operator.value+'?'))run(()=>save('issue',{name:f.operator.value,role:f.role.value,apps:selected()}))
+  if(confirm('Criar acesso a '+c.name+' para '+f.operator.value+'?'))run(()=>save('issue',{name:f.operator.value,role:f.role.value,apps:selected(),rights:selected.rights()}))
  }
  for(const u of c.operators||[]){
   const detail=element('details','');detail.append(element('summary','Permissões • '+u.name));panel.append(detail)
   const role=element('select','');role.setAttribute('aria-label','Nível de acesso');role.add(new Option('Consulta','consulta'));role.add(new Option('Edição','edicao'));role.value=u.role;detail.append(role)
-  const chosen=permissions(detail,u.apps||[3,6,4,8,15,5,14,11,10,9])
-  detail.append(button('Aplicar permissões',()=>save('permissions',{user:u.id,apps:chosen(),role:role.value})))
+  const chosen=permissions(detail,u.apps||[3,6,4,8,15,5,14,11,10,9],u.rights)
+  detail.append(button('Aplicar permissões',()=>save('permissions',{user:u.id,apps:chosen(),rights:chosen.rights(),role:role.value})))
   panel.append(button('Revogar • '+u.name+' ('+(u.role==='edicao'?'edição':'consulta')+')',async()=>{
    if(confirm('Revogar o acesso de '+u.name+'?'))await save('revoke',{user:u.id})
   }))
