@@ -6,7 +6,7 @@ p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(4000)
 const origin=process.argv[2]||'https://teste.invalid/'
 if(!process.argv[2])await p.route('**/*',r=>{let u=new URL(r.request().url());if(u.host!=='teste.invalid')return r.abort();let f=path.resolve('public','.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(path.resolve('public')+path.sep)||!fs.existsSync(f))return r.abort();return r.fulfill({path:f})})
 await p.goto(origin)
-const links=await p.locator('.fabgrid a').evaluateAll(x=>x.map(a=>a.href))
+const links=await p.locator('.fabgrid a[href^="/fabrica/"]').evaluateAll(x=>x.map(a=>a.href))
 assert.equal(links.length,6)
 for(const url of links){
  await p.goto(url)
@@ -37,4 +37,5 @@ for(const url of links){
 await p.close()
 }
 }finally{await b.close()}})()
+
 
