@@ -67,7 +67,8 @@ function factory(c){
   if(!apps.length)throw Error('Selecione pelo menos um produto.')
   const q=$('quote'),field=q.elements.scope
   if(field.value&&!confirm('Substituir o escopo do rascunho?'))return
-  field.value='Aplicativos • '+apps.map(x=>products[x.id][0]).join(', ')+'. Definir implantação, treinamento, suporte e condições de uso.'
+  const monthly=apps.reduce((n,a)=>n+(a.monthly||0),0)
+  field.value='Proposta para '+c.name+' • '+apps.map(x=>products[x.id][0]).join(', ')+'. Inclui configuração e orientação inicial. '+(apps.every(a=>a.monthly!=null)?'Mensalidade prevista '+(monthly/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+'. ':'Mensalidades a definir. ')+'Definir implantação, suporte e validade antes do aceite.'
   q.closest('details').open=true;field.focus()
  }))
  if(c.canRestore)actions.append(button('Restaurar configuração anterior',async()=>{
@@ -157,6 +158,18 @@ function accounts(root,c){
   list.rights=()=>Object.fromEntries(checks.filter(b=>b.checked).map(b=>[b.value,b.mode.value]))
   return list
  }
+ const help=element('details','')
+ const tickets=c.tickets||[]
+ help.append(element('summary','Atendimento • '+tickets.filter(x=>!x.answer).length+' pendentes'))
+ for(const t of tickets){
+  help.append(element('p',t.name+' • '+new Date(t.at).toLocaleString('pt-BR')+' • '+t.body))
+  if(t.answer)help.append(element('strong',t.answer))
+  else{
+   const response=element('input','');response.maxLength=100;response.placeholder='Resposta para o operador'
+   help.append(response,button('Responder e concluir',async()=>{if(response.value.trim())await save('answerTicket',{ticket:t.id,body:response.value.trim()})}))
+  }
+ }
+ panel.append(help)
  const selected=permissions($('issue'),[])
  $('issue').append($('issue').querySelector('button'))
  $('issue').onsubmit=e=>{

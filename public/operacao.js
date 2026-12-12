@@ -40,6 +40,7 @@ async function request(payload){
    notice(({401:'Chave inválida ou revogada.',403:'Acesso indisponível. Entre novamente.',409:'Registro repetido, horário ocupado ou versão alterada. Atualize e confira os dados.',413:'Limite de armazenamento alcançado. Consulte a administração.',400:'Confira os campos, datas e valores.'})[r.status]||'Serviço indisponível.',true)
    return
   }
+  if(payload.action==='ticket'){busy=false;return refresh()}
   while(response.next){
    const page=await readPage({action:'workspace',revision:response.revision,after:response.next})
    if(epoch!==generation)return
@@ -185,7 +186,7 @@ function render(){
  $('desk').style.setProperty('--brand',state.color||'#153732')
  $('company').textContent=state.brand
  if(state.logo){const img=document.createElement('img');img.src=state.logo;img.alt='';img.width=40;$('company').prepend(img,' ')}
- $('who').textContent=state.operator+' / '+(state.role==='edicao'?'Edição':'Consulta')+' • v'+state.revision
+ $('who').textContent=state.operator+' / '+(state.role==='edicao'?'Edição':'Consulta')+(state.engine==='postgresql'?' • PostgreSQL':'')+' • v'+state.revision
  $('tools').replaceChildren();dashboard();$('tabs').replaceChildren();$('area').replaceChildren()
  if(!state.apps.includes(selected))selected=state.apps[0]
  if(selected===undefined){add($('area'),'p','Nenhum aplicativo em Piloto ou Ativo. Consulte o administrador.');return}
@@ -355,6 +356,13 @@ function tools(){
   for(const [at,...parts] of events)if(parts.join(' ').toLowerCase().includes(filter.value.toLowerCase()))add(log,'li',new Date(at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' • '+parts.join(' · '))
  }
  history.ontoggle=()=>{if(history.open)filter.oninput()}
+ const support=add(host,'details')
+ add(support,'summary','Suporte • '+(state.tickets||[]).filter(t=>!t.answer).length+' em aberto')
+ for(const t of state.tickets||[]){
+  add(support,'strong',t.body);add(support,'p',t.answer||'Aguardando atendimento')
+ }
+ const issue=add(support,'input');issue.maxLength=100;issue.placeholder='Descreva o problema sem dados pessoais ou chaves';issue.setAttribute('aria-label','Pedido de suporte')
+ button(support,'Abrir chamado',()=>{if(issue.value.trim()&&!busy)request({action:'ticket',body:issue.value.trim()})})
  const jump=add(host,'select');jump.setAttribute('aria-label','Ir ao aplicativo')
  for(const id of state.apps)jump.add(new Option(products[id][0],id))
  jump.value=selected
