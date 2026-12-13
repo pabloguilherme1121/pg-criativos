@@ -64,13 +64,13 @@ for(const [i,steps] of [['Retornar','Venda informada'],['Aceita'],['Confirmado',
   if(step==='Orçada')await q.fill('article [name=total]','199.90')
   await click('article form button');await wait()
  }
- for(const width of [360,1280]){
+ for(const width of [320,360,390,412,768,1280,1920]){
   await q.setViewportSize({width,height:840})
   assert(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-  if(process.env.PG_SHOTS)await q.screenshot({path:process.env.PG_SHOTS+'/op-'+i+'-'+width+'.jpg',quality:85})
+  if(process.env.PG_SHOTS)await q.screenshot({path:process.env.PG_SHOTS+'/op-'+i+'-'+width+'.jpg',quality:75,fullPage:true})
  }
  await q.setViewportSize({width:360,height:810})
- console.log('OK',i,steps.join(' → '),'360 e 1280')
+ console.log('OK',i,steps.join(' → '),'320 360 390 412 768 1280 1920')
 }
 await q.locator('.stats button').last().click()
 await q.fill('[name=find]','REF-0')

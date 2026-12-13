@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path')
 ;(async()=>{const b=await chromium.launch()
-try{for(const width of [360,1280]){
+try{for(const width of [320,360,390,412,768,1280,1920]){
 const p=await b.newPage({viewport:{width,height:width===360?800:850},reducedMotion:'reduce'})
 const origin=process.argv[3]||'https://teste.invalid/'
 if(!process.argv[3])await p.route('**/*',r=>{let u=new URL(r.request().url());const f=path.resolve('public','.'+(u.pathname==='/'?'/index.html':u.pathname));return u.host==='teste.invalid'&&f.startsWith(path.resolve('public')+path.sep)&&fs.existsSync(f)?r.fulfill({path:f}):r.abort()})

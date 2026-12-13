@@ -7,7 +7,7 @@ const labels={arquivados:'Histórico',pendentes:'Em revisão',aprovados:'Aprovad
 function clearMedia(){if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';$('media').replaceChildren()}
 $('viewer').onclose=clearMedia;$('dismiss').onclick=()=>$('viewer').close()
 async function api(action,params={}){
- const r=await fetch('/api/studio',{method:'POST',headers:{Authorization:auth,'Content-Type':'application/json'},body:JSON.stringify({action,...params}),redirect:'error',cache:'no-store'})
+ const r=await fetch('/api/studio',{method:'POST',headers:{Authorization:auth,...(action==='list'&&$('totp11').value?{'X-PG-Code':$('totp11').value}:{}),'Content-Type':'application/json'},body:JSON.stringify({action,...params}),redirect:'error',cache:'no-store'})
  if(!r.ok){if(r.status===401){if(guest)auth='';$('workspace').hidden=true;clearMedia();$('viewer').close();$('welcome').hidden=guest}throw Error((await r.json()).error)}
  return action==='file'?r.blob():r.json()
 }
@@ -36,7 +36,7 @@ if(!guest)pair()
 $('pair').onclick=async()=>{try{await navigator.clipboard.writeText($('key').value);msg('Código copiado. Autorize no Nitro.')}catch{$('key').select();msg('Copie o código selecionado.')}}
 $('login').onsubmit=e=>{e.preventDefault();run(refresh)}
 function render(d,selected=$('clients').value){
- data=d;$('workspace').hidden=false;$('welcome').hidden=true;$('manage').hidden=guest;$('exit').hidden=$('refresh').hidden=false
+ $('totp11').value='';data=d;$('workspace').hidden=false;$('welcome').hidden=true;$('manage').hidden=guest;$('exit').hidden=$('refresh').hidden=false
  if(!guest){
  $('stats').replaceChildren()
  for(const [name,key] of [['Clientes','clientes'],['Em revisão','pendentes'],['Aprovadas','aprovados'],['Ajustes','ajustes']]){let box=element('div',name);box.append(element('b',d.counts[key]));$('stats').append(box)}
@@ -52,7 +52,7 @@ function draw(){
   $('tools').dataset.client=c?.id||'';$('upload').reset();$('canAnswer').checked=false
  }
  operations(c)
- factory(c)
+ factory(c);if(!guest)admin11(c)
  $('tools').hidden=!c
  if(c){
  $('toggle').textContent=c.token?'Revogar link':'Criar link exclusivo'

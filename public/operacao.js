@@ -14,9 +14,11 @@ function notice(text,error=false){
 let alarm
 function logout(){
  clearInterval(alarm);alarm=null
+ if(key&&state)fetch('/api/studio',{method:'POST',keepalive:true,redirect:'error',headers:{Authorization:'Operator '+key,'Content-Type':'application/json'},body:JSON.stringify({action:'end11'})}).catch(()=>{})
+ document.querySelectorAll('dialog.pg11').forEach(x=>x.close())
  generation++;key='';state=null;selected=null;clearTimeout(timer)
  $('gate').hidden=false;$('desk').hidden=true;$('login').reset()
- for(const id of ['who','company','tabs','area','daily','tools'])$(id).replaceChildren()
+ for(const id of ['who','company','tabs','area','daily','tools','quick11','dock11'])$(id).replaceChildren()
  notice('')
 }
 function idle(){clearTimeout(timer);if(key)timer=setTimeout(logout,1200000)}
@@ -30,7 +32,7 @@ async function request(payload){
  if(busy)return
  busy=true
  const epoch=generation
- notice('Aguarde…')
+ $('desk').setAttribute('aria-busy','true');notice('Aguarde…')
  try{
   const r=await readPage(payload)
   const response=await r.json()
@@ -40,7 +42,7 @@ async function request(payload){
    notice(({401:'Chave inválida ou revogada.',403:'Acesso indisponível. Entre novamente.',409:'Registro repetido, horário ocupado ou versão alterada. Atualize e confira os dados.',413:'Limite de armazenamento alcançado. Consulte a administração.',400:'Confira os campos, datas e valores.'})[r.status]||'Serviço indisponível.',true)
    return
   }
-  if(payload.action==='ticket'){busy=false;return refresh()}
+  if(payload.action==='ticket'){busy=false;return await refresh()}
   while(response.next){
    const page=await readPage({action:'workspace',revision:response.revision,after:response.next})
    if(epoch!==generation)return
@@ -53,7 +55,7 @@ async function request(payload){
   state=response;idle();render()
   notice(payload.action==='record'?'Registro salvo • versão '+state.revision:'')
  }catch{if(epoch===generation)notice('Falha na conexão. Atualize para confirmar a última operação.',true)}
- finally{busy=false}
+ finally{busy=false;$('desk').removeAttribute('aria-busy')}
 }
 const refresh=()=>request({action:'workspace'})
 $('refresh').onclick=refresh
@@ -213,7 +215,7 @@ function render(){
   for(const r of rows)if([true,overdue(r),pending(r),!pending(r)][menu.selectedIndex]&&(!status.value||status.value===r.status)&&matches(r,q.value))card(out,r)
   if(!out.childElementCount)add(out,'p','Nenhum registro neste filtro.')
  }
- q.oninput=menu.onchange=status.onchange=draw;draw()
+ q.oninput=menu.onchange=status.onchange=draw;draw();panel11()
 }
 function pending(r){return r.actions.length>0&&!['Atendida','Recusada','Inspeção OK'].includes(r.status)}
 function matches(r,value){
@@ -270,13 +272,20 @@ function tools(){
  const now=today(),rows=state.rows,open=rows.filter(pending),late=open.filter(x=>x.date<now)
  const metrics=state.apps.map(id=>({app:products[id][0],total:rows.filter(r=>r.app===id).length,abertos:open.filter(r=>r.app===id).length,atrasos:late.filter(r=>r.app===id).length}))
  add(panel,'summary','Indicadores, histórico e relatórios')
+ const filterTime=add(add(panel,'label','Período do gráfico por data do registro'),'select')
+ for(const [v,t] of [[0,'Todo o período'],[7,'Últimos 7 dias'],[30,'Últimos 30 dias'],[90,'Últimos 90 dias']])filterTime.add(new Option(t,v))
  const chart=add(panel,'div');chart.className='chart'
+ filterTime.onchange=()=>{
+  const days=Number(filterTime.value),start=new Date(Date.parse(now)-(days-1)*86400000).toISOString().slice(0,10)
+  const totals=state.apps.map(id=>rows.filter(r=>r.app===id&&(!days||(r.date>=start&&r.date<=now))).length)
+  Array.from(chart.children).forEach((line,i)=>{const p=line.querySelector('progress');p.max=Math.max(...totals,1);p.value=totals[i];line.querySelector('b').textContent=totals[i]})
+ }
  for(const m of metrics){
   const line=add(chart,'div')
   add(line,'span',m.app)
   const bar=add(line,'progress');bar.max=Math.max(1,...metrics.map(x=>x.total));bar.value=m.total
   bar.setAttribute('aria-label',m.app+' • registros')
-  add(line,'b',String(m.total))
+  add(line,'b',String(m.total));line.tabIndex=0;line.setAttribute('role','button');line.onclick=()=>{selected=state.apps[metrics.indexOf(m)];render();$('area').scrollIntoView()};line.onkeydown=e=>{if(e.key==='Enter')line.click()}
  }
  add(panel,'p','Registros por aplicativo • somente os produtos do seu acesso')
  const opts=add(panel,'div');opts.className='actions8'
